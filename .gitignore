@@ -1,6 +1,7 @@
 .DS_Store
 node_modules
 packages/*/LICENSE
+!packages/flutter/LICENSE
 packages/*/dist
 packages/*/dist.tmp
 packages/svg/line
@@ -12,3 +13,12 @@ packages/svg/data
 packages/svg/*.tmp
 packages/svg/manifest.json
 *.tgz
+
+packages/flutter/.dart_tool/
+packages/flutter/build/
+packages/flutter/pubspec.lock
+
+packages/flutter/example/.dart_tool/
+packages/flutter/example/build/
+packages/flutter/example/pubspec.lock
+packages/flutter/tool/__pycache__/

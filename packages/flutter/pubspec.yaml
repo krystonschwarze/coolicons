@@ -1,0 +1,73 @@
+name: coolicons_iconfont
+description: Coolicons layered icon fonts for Flutter, with five styles, three corner radii, and customizable colors.
+version: 5.5.0
+homepage: https://coolicons.cool/
+repository: https://github.com/krystonschwarze/coolicons
+issue_tracker: https://github.com/krystonschwarze/coolicons/issues
+topics:
+  - icons
+  - icon-font
+  - flutter
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+  flutter: '>=3.27.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_svg: ^2.0.17
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  # BEGIN GENERATED FONTS
+  fonts:
+    - family: CooliconsLineSharp
+      fonts:
+        - asset: fonts/CooliconsLineSharp.otf
+    - family: CooliconsLineRegular
+      fonts:
+        - asset: fonts/CooliconsLineRegular.otf
+    - family: CooliconsLineRound
+      fonts:
+        - asset: fonts/CooliconsLineRound.otf
+    - family: CooliconsDuocolorSharp
+      fonts:
+        - asset: fonts/CooliconsDuocolorSharp.otf
+    - family: CooliconsDuocolorRegular
+      fonts:
+        - asset: fonts/CooliconsDuocolorRegular.otf
+    - family: CooliconsDuocolorRound
+      fonts:
+        - asset: fonts/CooliconsDuocolorRound.otf
+    - family: CooliconsDuotoneSharp
+      fonts:
+        - asset: fonts/CooliconsDuotoneSharp.otf
+    - family: CooliconsDuotoneRegular
+      fonts:
+        - asset: fonts/CooliconsDuotoneRegular.otf
+    - family: CooliconsDuotoneRound
+      fonts:
+        - asset: fonts/CooliconsDuotoneRound.otf
+    - family: CooliconsFillSharp
+      fonts:
+        - asset: fonts/CooliconsFillSharp.otf
+    - family: CooliconsFillRegular
+      fonts:
+        - asset: fonts/CooliconsFillRegular.otf
+    - family: CooliconsFillRound
+      fonts:
+        - asset: fonts/CooliconsFillRound.otf
+    - family: CooliconsBulkSharp
+      fonts:
+        - asset: fonts/CooliconsBulkSharp.otf
+    - family: CooliconsBulkRegular
+      fonts:
+        - asset: fonts/CooliconsBulkRegular.otf
+    - family: CooliconsBulkRound
+      fonts:
+        - asset: fonts/CooliconsBulkRound.otf
+  # END GENERATED FONTS

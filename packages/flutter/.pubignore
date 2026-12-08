@@ -1,0 +1,14 @@
+# Keep source verification tools in the repository: they need ../../icons.
+/tool/
+/test/
+/.dart_tool/
+/build/
+/pubspec.lock
+/RELEASING.md
+/example/.dart_tool/
+/example/build/
+/example/pubspec.lock
+/example/.idea/
+/example/.metadata
+*.ttf
+__pycache__/
