@@ -20,6 +20,7 @@
   <a href="https://github.com/krystonschwarze/coolicons/stargazers"><img src="https://img.shields.io/github/stars/krystonschwarze/coolicons?label=stars&color=ffd000" alt="GitHub stars"></a>
   <a href="https://www.figma.com/community/file/800815864899415771"><img src="https://img.shields.io/badge/Figma-500k%2B%20downloads-ffd000" alt="500k+ downloads on Figma Community"></a>
   <a href="https://www.npmjs.com/package/@coolicons/react"><img src="https://img.shields.io/npm/v/@coolicons/react?label=npm&color=ffd000" alt="npm version"></a>
+  <a href="packages/flutter"><img src="https://img.shields.io/badge/Flutter-icon%20fonts-ffd000?logo=flutter" alt="Flutter icon fonts"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffd000" alt="MIT license"></a>
 </p>
 
@@ -58,7 +59,7 @@ The [coolicons file on Figma Community](https://www.figma.com/community/file/800
 | [`@coolicons/svg`](packages/svg) | SVG files and a manifest for everything else |
 | [`@coolicons/cli`](packages/cli) | Search and copy icons from the terminal |
 | [`@coolicons/mcp`](packages/mcp) | MCP server for coding agents |
-| [`coolicons_flutter`](packages/flutter) | Flutter icon font (Fill style preview) |
+| [`coolicons_iconfont`](packages/flutter) | Flutter layered icon fonts (all styles and radii) |
 
 ## React
 
@@ -89,6 +90,45 @@ import { House } from "@coolicons/vue";
   <House :size="20" />
 </template>
 ```
+
+## Flutter
+
+After the first pub.dev release, install the hosted package with `flutter pub add coolicons_iconfont:^5.5.0`. Until then, use the local checkout as described below.
+
+The Flutter package includes all five styles and three corner radii. It requires Flutter 3.27 or newer and Dart 3.6 or newer.
+
+The package is currently available in the local checkout and has not been published on pub.dev. Add it to your app's `pubspec.yaml`, replacing the path with the location of your checkout:
+
+```yaml
+dependencies:
+  coolicons_iconfont:
+    path: /absolute/path/to/coolicons/packages/flutter
+```
+
+From your Flutter app directory, install the dependency:
+
+```sh
+flutter pub get
+```
+
+Import the library and choose the style, corners and size for each icon:
+
+```dart
+import 'package:coolicons_iconfont/coolicons_iconfont.dart';
+import 'package:flutter/material.dart';
+
+const homeIcon = CooliconsIcon(
+  Coolicons.houseIcon,
+  variant: CooliconsVariant.duotone,
+  radius: CooliconsRadius.round,
+  size: 32,
+  color: Colors.teal,
+  secondaryColor: Colors.orange,
+  secondaryOpacity: 0.3,
+);
+```
+
+Fonts are registered by the package; no manual font configuration is needed in your app. See the [Flutter package README](packages/flutter/README.md) for all properties, name lookup and the interactive example.
 
 ## SVG
 
