@@ -44,39 +44,45 @@ class CooliconsIcon extends StatelessWidget {
       label: semanticLabel,
       image: semanticLabel != null && semanticLabel!.isNotEmpty,
       child: ExcludeSemantics(
-        child: SizedBox.square(
-          dimension: resolvedSize,
-          child: Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: [
-              for (final layer in layers)
-                RichText(
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.center,
-                  textScaler: TextScaler.noScaling,
-                  overflow: TextOverflow.visible,
-                  text: TextSpan(
-                    text: String.fromCharCode(layer.icon.codePoint),
-                    style: TextStyle(
-                      inherit: false,
-                      fontSize: resolvedSize,
-                      fontFamily: layer.icon.fontFamily,
-                      package: layer.icon.fontPackage,
-                      fontFamilyFallback: layer.icon.fontFamilyFallback,
-                      height: 1,
-                      leadingDistribution: TextLeadingDistribution.even,
-                      color: _paint(
-                        layer.secondary ? secondaryColor ?? primary : primary,
-                        opacity *
-                            (layer.secondary
-                                ? secondaryOpacity ?? layer.opacity
-                                : layer.opacity),
+        // Icon slots (input prefixes, buttons) can force a larger size than
+        // the glyph. Loosen those constraints and center the requested square.
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: SizedBox.square(
+            dimension: resolvedSize,
+            child: Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                for (final layer in layers)
+                  RichText(
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
+                    textScaler: TextScaler.noScaling,
+                    overflow: TextOverflow.visible,
+                    text: TextSpan(
+                      text: String.fromCharCode(layer.icon.codePoint),
+                      style: TextStyle(
+                        inherit: false,
+                        fontSize: resolvedSize,
+                        fontFamily: layer.icon.fontFamily,
+                        package: layer.icon.fontPackage,
+                        fontFamilyFallback: layer.icon.fontFamilyFallback,
+                        height: 1,
+                        leadingDistribution: TextLeadingDistribution.even,
+                        color: _paint(
+                          layer.secondary ? secondaryColor ?? primary : primary,
+                          opacity *
+                              (layer.secondary
+                                  ? secondaryOpacity ?? layer.opacity
+                                  : layer.opacity),
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

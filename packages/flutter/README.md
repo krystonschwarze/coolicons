@@ -63,6 +63,8 @@ Change any property when rebuilding the widget. Each icon can use its own style,
 | `secondaryOpacity` | Source opacity | `0.4` for Duocolor and Bulk; `0.2` for Duotone |
 | `semanticLabel` | None | One accessible label; individual glyph characters are hidden |
 
+When a parent imposes a larger icon slot (for example a text-field prefix or a fixed-size button), the drawing keeps its requested size and is centered within that slot.
+
 `IconTheme.opacity` multiplies each path's alpha once. `secondaryOpacity` changes only secondary paths; Line, Fill and icons without a secondary path ignore it. The source 2 px stroke is baked into the fonts and scales with `size`; there is no independent `strokeWidth` property. Text scaling, bold text and RTL direction do not distort or mirror the drawings.
 
 An icon font and an SVG renderer can smooth edge pixels differently, particularly at small sizes. The fonts preserve the vector geometry and layered paints; raster output is not promised to be pixel-identical across renderers or devices.
