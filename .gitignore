@@ -12,3 +12,7 @@ packages/svg/data
 packages/svg/*.tmp
 packages/svg/manifest.json
 *.tgz
+
+packages/flutter/.dart_tool/
+packages/flutter/build/
+packages/flutter/pubspec.lock
