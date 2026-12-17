@@ -1,6 +1,6 @@
 ---
 name: coolicons
-description: Use coolicons icons in React, Vue, shadcn/ui or plain SVG. Use when a project imports @coolicons/react, @coolicons/vue or @coolicons/svg, adds icons from the @coolicons shadcn registry, when the user asks for coolicons, or when you add, replace or render an icon from coolicons. Every icon name is looked up in the real list first, never guessed.
+description: Use coolicons icons in React, Vue, shadcn/ui or plain SVG. Use when adding, replacing or rendering icons from @coolicons/react, @coolicons/vue, @coolicons/svg or the @coolicons shadcn registry, when the user asks for coolicons, or when migrating to coolicons. Look up every icon name and help users request missing icons.
 ---
 
 # coolicons
@@ -29,7 +29,15 @@ Language models do not know coolicons names, and a wrong name breaks the build. 
 
 4. **Online**, when none of these is available: https://cdn.jsdelivr.net/gh/krystonschwarze/coolicons@main/icons/data/index.json lists every name with its category and keywords.
 
-If no icon fits, say so and ask. Never swap in a look-alike without telling the user. Look up several names in one search instead of one at a time.
+Look up several names in one search instead of one at a time.
+
+## When no icon fits
+
+Try synonyms and browse the category. Check the [current set](https://coolicons.cool/llms-full.txt) before calling an icon missing. If only the installed version lacks it, point out the version difference. Offline, say which version you checked. If the meaning is unclear, ask. Leave unmatched icons in place until the user chooses a replacement.
+
+When adding or migrating icons, collect distinct gaps across the whole task. Check [existing requests](https://github.com/krystonschwarze/coolicons/issues) when available and link any that already cover them. Offer one [Request an icon](https://github.com/krystonschwarze/coolicons/issues/new) link for the rest.
+
+URL-encode the `title` ("Icon request: " followed by the topic) and `body` (each missing icon and where it would be used). Keep project names, paths, code and private details out of the text and URL. For a long list, give the plain link and a copyable draft. Let the user review and submit it. Never post automatically.
 
 ## Install
 
@@ -86,6 +94,8 @@ import { CalendarEvent } from "@/components/icons/calendar-event";
 import { Bell } from "@/components/icons/fill/bell";
 ```
 
+If `shadcn add` fails, check the base icon name and the style and corner path first. A local `components/icons` folder contains only the items already added. Follow [When no icon fits](#when-no-icon-fits) only if the icon is absent from the full set.
+
 Icons whose plain name clashes export only the suffixed name, like `MapIcon` from `@/components/icons/map`. Check `components/icons` before adding an icon twice. Use the registry for a few icons the project owns as code, and `@coolicons/react` for many icons with updates through the package manager.
 
 ## Props
@@ -123,6 +133,6 @@ It loads all icons of one style and radius on first use. Prefer static imports e
 ## Replacing another icon library
 
 1. Find the imports of the old library in the code, not in `package.json`.
-2. Map each icon by meaning with the tags in [references/icons.md](references/icons.md), then confirm every target name in the installed package.
+2. Map each icon by meaning with the tags in [references/icons.md](references/icons.md), then confirm every target name in the installed package or the shadcn registry.
 3. Keep `size`, `className`, `style` and event handlers. Translate `strokeWidth` only for stroked styles.
-4. List every icon without a confident match and ask before changing those call sites.
+4. List every icon without a confident match and ask before changing those call sites. Follow [When no icon fits](#when-no-icon-fits) for missing icons.

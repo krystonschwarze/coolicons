@@ -39,4 +39,6 @@ No API key, no network. The whole set ships inside the package.
 
 A name that does not exist is answered with the closest names, so a typo resolves in one turn. A search word with a typo, like `calender`, is corrected when nothing matches, and the reply names the correction. When no icon matches every word of a search, the best partial matches come back marked weak, with the words they miss. Names that clash with JavaScript or browser globals, like `map` or `file`, come back with the `Icon` suffix (`MapIcon`).
 
+If an icon is missing, your agent can draft one [icon request](https://github.com/krystonschwarze/coolicons/issues/new) for all the gaps in a migration or integration. The server never sends searches to GitHub. You review the draft and decide whether to post it.
+
 More in the [coolicons repository](https://github.com/krystonschwarze/coolicons#readme). MIT license.
