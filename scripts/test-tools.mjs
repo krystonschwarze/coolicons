@@ -53,6 +53,8 @@ const messages = [
   { jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "list_icons", arguments: { category: "nope" } } },
   { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "search_icons", arguments: { query: "dark mode toggle, icon for settings" } } },
   { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "search_icons", arguments: { query: "calender" } } },
+  { jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "search_icons", arguments: { query: "qzxxq, bell, xxqzq" } } },
+  { jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "search_icons", arguments: { query: "icon for settings" } } },
 ];
 const replies = new Map(
   execFileSync(process.execPath, [serverFile], { input: messages.map((message) => JSON.stringify(message)).join("\n"), encoding: "utf8" })
@@ -61,7 +63,7 @@ const replies = new Map(
     .map((line) => JSON.parse(line))
     .map((reply) => [reply.id, reply]),
 );
-assert.equal(replies.size, 12);
+assert.equal(replies.size, 14);
 assert.equal(replies.get(1).result.protocolVersion, "2025-06-18");
 assert.ok(replies.get(1).result.instructions.includes("Never guess"));
 assert.deepEqual(
@@ -87,6 +89,22 @@ assert.match(replies.get(11).result.content[0].text, /weak: no /);
 assert.match(replies.get(11).result.content[0].text, /"icon for settings":\n- settings \(SettingsIcon/);
 
 assert.match(replies.get(12).result.content[0].text, /^"calender": results for "calendar"\.\n- calendar \(/);
+
+const requestUrl = "https://github.com/krystonschwarze/coolicons/issues/new";
+assert.ok(replies.get(1).result.instructions.includes(requestUrl));
+for (const tool of replies.get(2).result.tools) {
+  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.equal(tool.annotations.openWorldHint, false);
+}
+for (const id of [4, 6, 12, 14]) assert.ok(!replies.get(id).result.content[0].text.includes(requestUrl));
+const mixed = replies.get(13).result.content[0].text;
+assert.match(mixed, /"qzxxq": no match\./);
+assert.match(mixed, /- bell \(Bell/);
+assert.match(mixed, /"xxqzq": no match\./);
+for (const id of [11, 13]) {
+  const links = replies.get(id).result.content[0].text.match(/https:\/\/github\.com\/\S+/g);
+  assert.deepEqual(links, [requestUrl]);
+}
 
 const corrected = cli("search", "calender");
 assert.equal(corrected.status, 0);

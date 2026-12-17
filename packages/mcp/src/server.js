@@ -6,7 +6,11 @@ import { component, findIcon, iconSet, LookupError, RADII, SITE, STROKED, STYLES
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS = `coolicons is an open source icon set (MIT) in five styles and three corner radii. Never guess an icon name: resolve every name with search_icons before writing code, and look up several names in one call by separating them with commas. Results marked weak match only some words: check that they fit, and if nothing fits, tell the user instead of using a similar icon. To see every option in a theme, browse a category from describe_set with list_icons. Use get_usage for the exact import line, it applies the style and radius entry and the Icon suffix for names that clash with JavaScript or browser globals.`;
+const MISSING_ICONS = `Check synonyms, list_icons and the latest set first. For shadcn/ui, verify the registry path. If icons are still missing, link existing requests or offer one draft at https://github.com/krystonschwarze/coolicons/issues/new with each distinct icon and its use. Omit private details and let the user submit it.`;
+
+const INSTRUCTIONS = `coolicons is an open source icon set (MIT) in five styles and three corner radii. Never guess an icon name: resolve every name with search_icons before writing code, and look up several names in one call by separating them with commas. Results marked weak match only some words: check that they fit, and if nothing fits, tell the user instead of using a similar icon. To see every option in a theme, browse a category from describe_set with list_icons. Use get_usage for the exact import line, it applies the style and radius entry and the Icon suffix for names that clash with JavaScript or browser globals.
+
+When adding or migrating icons, leave uncertain matches unchanged and ask the user. ${MISSING_ICONS} Prefill the link with a URL-encoded title ("Icon request: " plus the topic) and body. Never post automatically.`;
 
 const style = { type: "string", enum: STYLES, description: "line, duocolor, duotone, fill or bulk. Default line." };
 const radius = { type: "string", enum: RADII, description: "Corner radius: sharp, regular or round. Default regular." };
@@ -120,10 +124,12 @@ function searchIcons({ query, limit = 5 }) {
   const searches = list(query);
   if (!searches.length) throw new LookupError("query is empty.");
   const count = Math.min(Math.max(Number(limit) || 5, 1), 50);
+  let unmatched = false;
   const blocks = searches.map((term) => {
     const { icons: found, corrected, query: used } = search(term, count);
     if (found.length) return `"${term}":${corrected.length ? ` results for "${used}".` : ""}\n${found.map(row).join("\n")}`;
     const partial = searchPartial(term, count);
+    if (!partial.length || partial[0].missing.length) unmatched = true;
     if (partial.length) {
       const note = partial[0].missing.length ? " no icon matches every word, weak matches below, check that they fit." : "";
       return `"${term}":${note}\n${partial.map(row).join("\n")}`;
@@ -131,6 +137,7 @@ function searchIcons({ query, limit = 5 }) {
     const near = suggest(term);
     return `"${term}": no match.${near.length ? ` Close names: ${near.join(", ")}.` : ""}`;
   });
+  if (unmatched) blocks.push(MISSING_ICONS);
   return blocks.join("\n\n");
 }
 
