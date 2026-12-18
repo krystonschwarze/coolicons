@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { sameArea } from "./coverage.mjs";
 import { checkIndex, dataFile, glyphOf, iconsDir, loadIcons, RADII, root, STYLES, VARIANTS } from "./icons.mjs";
 
 const searchFile = path.join(iconsDir, "search.js");
@@ -50,6 +51,36 @@ function buildSvg() {
 
 const aliasNote = (icon) => (icon.aliasOf ? `/** Alias of {@link ${icons.find((other) => other.name === icon.aliasOf).component}}. */\n` : "");
 
+const META_TYPES = `import type { IconCategory, IconName } from "./names.js";
+
+export type { IconCategory, IconName };
+
+export interface IconMeta {
+  name: IconName;
+  category: IconCategory;
+  aliasOf?: IconName;
+  keywords: readonly string[];
+  fillIsLine?: true;
+}
+
+export declare const icons: ReadonlyArray<IconMeta>;
+`;
+
+let meta;
+function iconMeta() {
+  if (meta) return meta;
+  const keywords = new Map(checkIndex(manifest).icons.map((icon) => [icon.name, icon.keywords]));
+  const fillIsLine = (icon) => RADII.every((radius) => sameArea(icon.files[`line/${radius}`].nodes, icon.files[`fill/${radius}`].nodes, icon.name));
+  meta = icons.map((icon) => ({
+    name: icon.name,
+    category: icon.category,
+    ...(icon.aliasOf && { aliasOf: icon.aliasOf }),
+    keywords: keywords.get(icon.name),
+    ...(fillIsLine(icon) && { fillIsLine: true }),
+  }));
+  return meta;
+}
+
 function buildComponents(framework) {
   const dir = path.join(root, "packages", framework);
   const staged = path.join(dir, "dist.tmp");
@@ -93,22 +124,22 @@ function buildComponents(framework) {
   const loaders = VARIANTS.map((variant) => `  "${variant}": () => import("./${variant.replace("/", "-")}.js"),`);
   writeFileSync(path.join(staged, "data", "index.js"), `export const loaders = {\n${loaders.join("\n")}\n};\n`);
 
-  const meta = icons.map(({ name, category, aliasOf }) => (aliasOf ? { name, category, aliasOf } : { name, category }));
-  writeFileSync(path.join(staged, "meta.js"), `export const icons = ${JSON.stringify(meta, null, 1)};\n`);
+  writeFileSync(path.join(staged, "meta.js"), `export const icons = [\n${iconMeta().map((entry) => JSON.stringify(entry)).join(",\n")}\n];\n`);
   const union = (values) => [...new Set(values)].map((value) => `  | ${JSON.stringify(value)}`).join("\n");
   writeFileSync(
     path.join(staged, "names.d.ts"),
     `export type IconName =\n${union(icons.map((icon) => icon.name))};\n\nexport type IconCategory =\n${union(icons.map((icon) => icon.category).sort())};\n`,
   );
+  writeFileSync(path.join(staged, "meta.d.ts"), META_TYPES);
 
   const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
-  const expected = { ".": "line/regular", "./dynamic": "dynamic" };
+  const expected = { ".": "line/regular", "./dynamic": "dynamic", "./meta": "meta" };
   for (const style of STYLES) {
     expected[`./${style}`] = `${style}/regular`;
     for (const radius of RADII) expected[`./${style}/${radius}`] = `${style}/${radius}`;
   }
   for (const [entry, target] of Object.entries(expected)) {
-    const file = target === "dynamic" ? "dynamic" : `${target}/index`;
+    const file = target.includes("/") ? `${target}/index` : target;
     const mapped = pkg.exports[entry];
     if (mapped?.types !== `./dist/${file}.d.ts` || mapped?.default !== `./dist/${file}.js`) throw new Error(`${pkg.name}: exports["${entry}"] should point at dist/${file}`);
   }

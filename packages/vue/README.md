@@ -20,6 +20,6 @@ import { Folder } from "@coolicons/vue/bulk/round";
 </template>
 ```
 
-`@coolicons/vue` is Line in Regular. Other styles are in `@coolicons/vue/<style>` and `@coolicons/vue/<style>/<radius>`, with the styles `line`, `duocolor`, `duotone`, `fill`, `bulk` and the radii `sharp`, `regular`, `round`. `CooliconsIcon` from `@coolicons/vue/dynamic` renders any icon by name for pickers.
+`@coolicons/vue` is Line in Regular. Other styles are in `@coolicons/vue/<style>` and `@coolicons/vue/<style>/<radius>`, with the styles `line`, `duocolor`, `duotone`, `fill`, `bulk` and the radii `sharp`, `regular`, `round`. `CooliconsIcon` from `@coolicons/vue/dynamic` renders any icon by name for pickers. `@coolicons/vue/meta` lists every name with its category and search keywords, without Vue.
 
 Props, names and versions are described in the [coolicons repository](https://github.com/krystonschwarze/coolicons#readme). MIT license.

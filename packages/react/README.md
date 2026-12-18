@@ -16,6 +16,6 @@ import { Folder } from "@coolicons/react/bulk/round";
 <Folder strokeWidth={1.5} title="Projects" />
 ```
 
-`@coolicons/react` is Line in Regular. Other styles are in `@coolicons/react/<style>` and `@coolicons/react/<style>/<radius>`, with the styles `line`, `duocolor`, `duotone`, `fill`, `bulk` and the radii `sharp`, `regular`, `round`. `CooliconsIcon` from `@coolicons/react/dynamic` renders any icon by name for pickers.
+`@coolicons/react` is Line in Regular. Other styles are in `@coolicons/react/<style>` and `@coolicons/react/<style>/<radius>`, with the styles `line`, `duocolor`, `duotone`, `fill`, `bulk` and the radii `sharp`, `regular`, `round`. `CooliconsIcon` from `@coolicons/react/dynamic` renders any icon by name for pickers. `@coolicons/react/meta` lists every name with its category and search keywords, without React.
 
 Props, names and versions are described in the [coolicons repository](https://github.com/krystonschwarze/coolicons#readme). MIT license.
