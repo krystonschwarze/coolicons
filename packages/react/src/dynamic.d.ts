@@ -11,5 +11,5 @@ export interface CooliconsIconProps extends IconProps {
 }
 
 export declare const CooliconsIcon: ForwardRefExoticComponent<CooliconsIconProps & RefAttributes<SVGSVGElement>>;
-export declare const icons: ReadonlyArray<{ name: IconName; category: IconCategory; aliasOf?: IconName }>;
+export { icons, type IconMeta } from "./meta.js";
 export declare function preload(variant?: IconVariant, radius?: IconRadius): Promise<void>;

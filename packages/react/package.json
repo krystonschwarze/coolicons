@@ -36,6 +36,10 @@
       "types": "./dist/dynamic.d.ts",
       "default": "./dist/dynamic.js"
     },
+    "./meta": {
+      "types": "./dist/meta.d.ts",
+      "default": "./dist/meta.js"
+    },
     "./line": {
       "types": "./dist/line/regular/index.d.ts",
       "default": "./dist/line/regular/index.js"

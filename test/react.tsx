@@ -2,6 +2,7 @@ import { Download, House, ImageIcon, LinkIcon, type IconProps } from "@coolicons
 import { House as FillHouse } from "@coolicons/react/fill/round";
 import { Folder } from "@coolicons/react/bulk";
 import { CooliconsIcon, icons, preload, type IconName } from "@coolicons/react/dynamic";
+import { icons as meta, type IconCategory, type IconMeta } from "@coolicons/react/meta";
 
 const props: IconProps = { size: 20, strokeWidth: 1.5, title: "Home", className: "icon" };
 const ref = { current: null as SVGSVGElement | null };
@@ -25,3 +26,8 @@ export const elements = [
 
 export const first: IconName = icons[0].name;
 export const ready: Promise<void> = preload("bulk", "round");
+export const entry: IconMeta = meta[0];
+export const category: IconCategory = entry.category;
+export const words: readonly string[] = entry.keywords;
+export const lineFill: boolean = meta.some((icon) => icon.fillIsLine);
+export const same: readonly IconMeta[] = icons;

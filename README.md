@@ -129,6 +129,8 @@ Icons use `currentColor` and take the text color around them.
 
 All other attributes go to the `<svg>` element.
 
+The stroke scales with the icon and renders at `strokeWidth × size / 24` pixels. At 16 px the default draws a soft 1.33 px line, `strokeWidth={1.5}` makes it a crisp 1 px. At 12 px the default already draws 1 px, so keep it there. Fill and Bulk have no strokes and stay the same at every size.
+
 Both secondary props take any CSS value, also variables, so the second path can follow your theme. Give the variable a fallback, because an unset variable does not fall back to the default.
 
 ```jsx
@@ -163,7 +165,13 @@ import { CooliconsIcon, icons } from "@coolicons/react/dynamic";
 <CooliconsIcon name="house" variant="fill" radius="round" />
 ```
 
-`icons` lists every name with its category, `preload(variant, radius)` loads a style ahead of time.
+`icons` lists every name with its category and search keywords, `preload(variant, radius)` loads a style ahead of time. Names where Fill draws the same lines as Line, like arrows, checks and open shapes without a surface, carry `fillIsLine: true`. The same list comes without React from `@coolicons/react/meta`, for build scripts, lint rules and agents.
+
+```js
+import { icons } from "@coolicons/react/meta";
+
+const filled = icons.filter((icon) => !icon.fillIsLine);
+```
 
 ## Coding agents
 

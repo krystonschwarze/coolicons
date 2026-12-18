@@ -5,10 +5,11 @@ import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { CLOSE, iconsDir, loadIcons, OPEN, RADII, STYLES, VARIANTS } from "./icons.mjs";
+import { checkIndex, CLOSE, iconsDir, loadIcons, OPEN, RADII, STYLES, VARIANTS } from "./icons.mjs";
 
 const started = performance.now();
 const { manifest, icons, byName } = loadIcons();
+const keywords = new Map(checkIndex(manifest).icons.map((icon) => [icon.name, icon.keywords]));
 
 function canonical(markup) {
   const tags = [...markup.replace(/<!--.*?-->/g, "").matchAll(/<(svg|path|title)((?:\s+[a-zA-Z-]+="[^"]*")*)\s*\/?>(?:([^<]*)<\/title>)?/g)];
@@ -86,10 +87,19 @@ for (const [framework, { renderAll, render }] of Object.entries(frameworks)) {
   assert.deepEqual(canonical(await render(line.House, { secondaryColor: "tomato", secondaryOpacity: 0.6 })), expected("line/regular", "house"), `${framework} line has no secondary layer`);
 
   const dynamic = await import(`@coolicons/${framework}/dynamic`);
+  const meta = await import(`@coolicons/${framework}/meta`);
+  assert.equal(dynamic.icons, meta.icons, `${framework} dynamic re-exports the meta`);
+  assert.doesNotMatch(readFileSync(new URL(import.meta.resolve(`@coolicons/${framework}/meta`)), "utf8"), /^\s*(import|export \S.* from)\b/m, `${framework} meta imports nothing`);
   assert.deepEqual(
-    dynamic.icons.map((icon) => icon.name),
-    icons.map((icon) => icon.name),
+    meta.icons.map(({ name, category, aliasOf }) => [name, category, aliasOf]),
+    icons.map(({ name, category, aliasOf }) => [name, category, aliasOf]),
+    `${framework} meta lists the manifest`,
   );
+  for (const entry of meta.icons) assert.deepEqual(entry.keywords, keywords.get(entry.name), `${framework} meta keywords of ${entry.name}`);
+  const fillIsLine = new Set(meta.icons.filter((entry) => entry.fillIsLine).map((entry) => entry.name));
+  for (const name of ["arrow-up", "check", "log-in", "link", "activity"]) assert.ok(fillIsLine.has(name), `${framework} ${name} fills as its line`);
+  for (const name of ["house", "heart", "folder", "calendar", "chart-sparkle"]) assert.ok(!fillIsLine.has(name), `${framework} ${name} has an own fill`);
+  for (const entry of meta.icons) if (entry.aliasOf) assert.equal(entry.fillIsLine, meta.icons.find((other) => other.name === entry.aliasOf).fillIsLine, `${framework} alias ${entry.name} fills like ${entry.aliasOf}`);
   for (const variant of VARIANTS) {
     const chunk = (await import(`../packages/${framework}/dist/data/${variant.replace("/", "-")}.js`)).default;
     assert.deepEqual(Object.keys(chunk), icons.map((icon) => icon.name), `${framework} data ${variant}`);
