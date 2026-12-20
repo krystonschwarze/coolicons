@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  1,900+ free icons in five styles, with sharp, regular or round corners,<br>
+  2,000+ free icons in five styles, with sharp, regular or round corners,<br>
   for React, Vue, shadcn/ui, SVG and Figma.
 </p>
 
@@ -13,6 +13,7 @@
   <a href="https://coolicons.cool/icons?ref=github">Browse all icons</a> ·
   <a href="https://coolicons.cool/docs?ref=github">Docs</a> ·
   <a href="https://www.figma.com/community/file/800815864899415771">Figma file</a> ·
+  <a href="https://www.figma.com/community/plugin/1698352924909409647">Figma plugin</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -23,7 +24,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffd000" alt="MIT license"></a>
 </p>
 
-| 1,900+ | 5 | 3 | 28,000+ | 500k+ |
+| 2,000+ | 5 | 3 | 31,000+ | 500k+ |
 | :---: | :---: | :---: | :---: | :---: |
 | icons in 33 categories | styles, Line to Bulk | corners, sharp to round | SVG files | Figma downloads |
 
@@ -33,7 +34,7 @@
 
 **Sharp at 24 pixels.** The icons sit on a 24 by 24 grid with a 2 px stroke. Lines and corners land on whole pixels, so edges stay crisp at their native size.
 
-**Where you work.** Find and adjust icons on [coolicons.cool](https://coolicons.cool/?ref=github), use the Figma file, or install the packages below. Coding agents get an MCP server, a CLI and a skill, so they look names up instead of guessing.
+**Where you work.** Find and adjust icons on [coolicons.cool](https://coolicons.cool/?ref=github), use the Figma file and plugin, or install the packages below. Coding agents get an MCP server, a CLI and a skill, so they look names up instead of guessing.
 
 ## Made by
 
@@ -45,9 +46,7 @@
 
 The [coolicons file on Figma Community](https://www.figma.com/community/file/800815864899415771) has the whole set as components, with style and corners as properties.
 
-<!-- Check against the finished Community file before publishing. -->
-
-<!-- Plugin: the generator adds "Get the plugin" with the Community link once FIGMA_PLUGIN_URL is set. -->
+The [coolicons plugin](https://www.figma.com/community/plugin/1698352924909409647) places icons right on your canvas. Select placed icons to swap them or change style, corners, size and stroke, and their colors stay.
 
 ## Packages
 
