@@ -94,7 +94,8 @@ export function section(version, manifest, changes, first) {
   block("New", changes.added.length ? [list(changes.added)] : []);
   block("Renamed", changes.renamed.map(([from, to]) => `- \`${from}\` is now \`${to}\``));
   block("Removed", changes.removed.length ? [list(changes.removed)] : []);
-  block("Redrawn", changes.redrawn.map(([name, styles]) => `- \`${name}\` in ${styles.join(", ")}`));
+  const redrawn = Map.groupBy(changes.redrawn, ([, styles]) => (styles.length === STYLES.length ? "all five styles" : styles.join(", ")));
+  block("Redrawn", [...redrawn].sort((a, b) => b[1].length - a[1].length).map(([styles, rows]) => `- In ${styles}: ${list(rows.map(([name]) => name))}`));
   block("Category changed", changes.recategorized.map(([name, from, to]) => `- \`${name}\` moved from ${from} to ${to}`));
   if (lines.length === 4) lines.push("No icon changes.", "");
   return lines.join("\n");
