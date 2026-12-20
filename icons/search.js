@@ -19,16 +19,18 @@ function singulars(term) {
 }
 
 function termScore(icon, term, tokens, groups) {
+  const whole = (token) => token === term || singulars(token).includes(term);
   const exact = icon.keywords.indexOf(term);
   const prefix = icon.keywords.findIndex((word) => word.startsWith(term));
   if (icon.name === term) return 100;
-  if (icon.name.startsWith(term)) return 80;
-  if (tokens.includes(term)) return 70;
-  if (tokens.some((token) => token.startsWith(term))) return 55;
+  if (icon.name.startsWith(`${term}-`) || whole(tokens[0])) return 80;
+  if (tokens.some(whole)) return 70;
+  if (exact >= 0) return 45 - Math.min(exact, 9);
+  if (groups.includes(term)) return 35;
+  if (icon.name.startsWith(term)) return 34;
+  if (tokens.some((token) => token.startsWith(term))) return 33;
   if ((term.length > 3 || term.includes("-")) && icon.name.includes(term))
-    return 40;
-  if (exact >= 0) return 35 - Math.min(exact, 9);
-  if (groups.includes(term)) return 30;
+    return 32;
   if (prefix >= 0) return 25 - Math.min(prefix, 9);
   if (icon.category.toLowerCase().includes(term)) return 15;
   return 0;
@@ -73,8 +75,16 @@ function rankIcons(icons, terms) {
     .map((entry) => entry.icon);
 }
 
+function rankHyphenated(icons, terms) {
+  const found = rankIcons(icons, terms);
+  if (found.length || !terms.some((term) => term.includes("-")))
+    return { found, terms };
+  const parts = terms.flatMap((term) => term.split("-")).filter(Boolean);
+  return { found: rankIcons(icons, parts), terms: parts };
+}
+
 export function matchIcons(icons, query) {
-  return rankIcons(icons, searchTerms(query));
+  return rankHyphenated(icons, searchTerms(query)).found;
 }
 
 const vocabularies = new WeakMap();
@@ -143,8 +153,7 @@ function closestWord(words, term) {
 }
 
 export function matchIconsCorrected(icons, query) {
-  const terms = searchTerms(query);
-  const found = rankIcons(icons, terms);
+  const { found, terms } = rankHyphenated(icons, searchTerms(query));
   if (found.length)
     return { icons: found, corrected: [], query: terms.join(" ") };
   let words = null;
