@@ -128,7 +128,7 @@ Icons use `currentColor` and take the text color around them.
 
 All other attributes go to the `<svg>` element.
 
-The stroke scales with the icon and renders at `strokeWidth × size / 24` pixels. At 16 px the default draws a soft 1.33 px line, `strokeWidth={1.5}` makes it a crisp 1 px. At 12 px the default already draws 1 px, so keep it there. Fill and Bulk have no strokes and stay the same at every size.
+The stroke scales with the icon and renders at `strokeWidth × size / 24` pixels. At 16 px the default draws a 1.33 px line, `strokeWidth={1.5}` draws it 1 px wide. At 12 px the default already draws 1 px, so keep it there. Fill and Bulk have no strokes and stay the same at every size.
 
 Both secondary props take any CSS value, also variables, so the second path can follow your theme. Give the variable a fallback, because an unset variable does not fall back to the default.
 
