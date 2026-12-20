@@ -97,8 +97,8 @@ for (const [framework, { renderAll, render }] of Object.entries(frameworks)) {
   );
   for (const entry of meta.icons) assert.deepEqual(entry.keywords, keywords.get(entry.name), `${framework} meta keywords of ${entry.name}`);
   const fillIsLine = new Set(meta.icons.filter((entry) => entry.fillIsLine).map((entry) => entry.name));
-  for (const name of ["arrow-up", "check", "log-in", "link", "activity"]) assert.ok(fillIsLine.has(name), `${framework} ${name} fills as its line`);
-  for (const name of ["house", "heart", "folder", "calendar", "chart-sparkle"]) assert.ok(!fillIsLine.has(name), `${framework} ${name} has an own fill`);
+  for (const name of ["arrow-up", "check", "chart-line", "link", "activity"]) assert.ok(fillIsLine.has(name), `${framework} ${name} fills as its line`);
+  for (const name of ["house", "heart", "folder", "calendar", "chart-sparkle", "log-in"]) assert.ok(!fillIsLine.has(name), `${framework} ${name} has an own fill`);
   for (const entry of meta.icons) if (entry.aliasOf) assert.equal(entry.fillIsLine, meta.icons.find((other) => other.name === entry.aliasOf).fillIsLine, `${framework} alias ${entry.name} fills like ${entry.aliasOf}`);
   for (const variant of VARIANTS) {
     const chunk = (await import(`../packages/${framework}/dist/data/${variant.replace("/", "-")}.js`)).default;
