@@ -14,6 +14,7 @@ Usage
   coolicons show <name>             Print one icon's SVG to stdout
   coolicons add <name...>           Write SVG files into a folder
   coolicons list                    Print every icon name
+  coolicons shadcn [path]           Preview a switch from Lucide in React or shadcn/ui
 
 Options
   -s, --style <style>     ${STYLES.join(", ")} (default line)
@@ -23,7 +24,7 @@ Options
   -c, --category <name>   Only this category, for list
       --size <px>         Width and height of the SVG (default 24)
       --stroke <px>       Stroke width for line, duocolor and duotone (default 2)
-      --json              Machine readable output for search and list
+      --json              Machine readable output for search, list and shadcn
   -h, --help              Show this help
   -v, --version           Show the version
 
@@ -31,6 +32,7 @@ Examples
   npx @coolicons/cli search date
   npx @coolicons/cli show calendar --style fill > calendar.svg
   npx @coolicons/cli add calendar bell --style bulk --radius round --out src/icons
+  npx @coolicons/cli shadcn --help
 `;
 
 const SHORT = { s: "style", r: "radius", o: "out", l: "limit", c: "category", h: "help", v: "version" };
@@ -125,7 +127,10 @@ function run({ command, words, options }) {
 }
 
 try {
-  run(parse(process.argv.slice(2)));
+  if (process.argv[2] === "shadcn") {
+    const { runMigration } = await import("./migrate/command.mjs");
+    process.exitCode = runMigration(process.argv.slice(3));
+  } else run(parse(process.argv.slice(2)));
 } catch (error) {
   if (!(error instanceof LookupError)) throw error;
   say(error.message);
