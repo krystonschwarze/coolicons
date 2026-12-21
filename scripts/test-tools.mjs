@@ -31,6 +31,9 @@ const typo = cli("show", "calender");
 assert.equal(typo.status, 1);
 assert.match(typo.stderr, /Did you mean calendar/);
 
+assert.match(cli("show", "candar").stderr, /Did you mean .*calendar/);
+assert.equal(cli("show", "a".repeat(2000)).status, 1);
+
 const folder = mkdtempSync(path.join(os.tmpdir(), "coolicons-cli-"));
 try {
   assert.equal(cli("add", "bell", "calendar", "--style", "bulk", "--radius", "round", "--out", folder).status, 0);
@@ -56,13 +59,15 @@ const messages = [
   { jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "search_icons", arguments: { query: "qzxxq, bell, xxqzq" } } },
   { jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "search_icons", arguments: { query: "icon for settings" } } },
 ];
-const replies = new Map(
-  execFileSync(process.execPath, [serverFile], { input: messages.map((message) => JSON.stringify(message)).join("\n"), encoding: "utf8" })
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line))
-    .map((reply) => [reply.id, reply]),
-);
+function runMcp(requests) {
+  const input = requests.map((message) => JSON.stringify(message)).join("\n");
+  const lines = execFileSync(process.execPath, [serverFile], { input, encoding: "utf8", timeout: 15000 }).trim().split("\n");
+  const responses = lines.map((line) => JSON.parse(line));
+  assert.deepEqual(responses.map((reply) => reply.id), requests.filter((request) => "id" in request).map((request) => request.id));
+  return responses;
+}
+
+const replies = new Map(runMcp(messages).map((reply) => [reply.id, reply]));
 assert.equal(replies.size, 14);
 assert.equal(replies.get(1).result.protocolVersion, "2025-06-18");
 assert.ok(replies.get(1).result.instructions.includes("Never guess"));
@@ -105,6 +110,74 @@ for (const id of [11, 13]) {
   const links = replies.get(id).result.content[0].text.match(/https:\/\/github\.com\/\S+/g);
   assert.deepEqual(links, [requestUrl]);
 }
+
+const protocol = "io.modelcontextprotocol/protocolVersion";
+const capabilities = "io.modelcontextprotocol/clientCapabilities";
+const current = "2026-07-28";
+const meta = { [protocol]: current, [capabilities]: {} };
+const rpc = (id, method, params = {}) => ({ jsonrpc: "2.0", id, method, params: { _meta: meta, ...params } });
+const call = (id, query) => rpc(id, "tools/call", { name: "search_icons", arguments: { query } });
+const modern = runMcp([
+  rpc(0, "tools/call", { name: "get_icon", arguments: { name: "calendar-event", style: "duotone", radius: "round" } }),
+  rpc("discovery", "server/discover"),
+  rpc(2, "tools/list"),
+  rpc(3, "tools/list", { _meta: { ...meta, [protocol]: "2099-01-01" } }),
+  rpc(4, "server/discover", { _meta: { [protocol]: current } }),
+  rpc(5, "tools/call", { _meta: { [capabilities]: {} } }),
+  rpc(6, "tools/list", { _meta: { ...meta, [capabilities]: [] } }),
+  rpc(7, "tools/list", { _meta: undefined }),
+  rpc(8, "tools/call", { name: "constructor" }),
+  rpc(9, "tools/call", { name: "search_icons", arguments: [] }),
+  rpc(10, "unknown"),
+  call(11, "a".repeat(2000)),
+  call(12, Array.from({ length: 50 }, (_, i) => "zq" + i + "xv").join(",")),
+  call(13, "bell," + "a".repeat(65)),
+  call(14, ["bell"]),
+  call(15, "calender"),
+  call(16, Array(20).fill("bell").join(",")),
+  call(17, "a".repeat(64)),
+  rpc(18, "tools/call", { name: "get_usage", arguments: { names: "map," + "a".repeat(2000) } }),
+  rpc(19, "tools/call", { name: "get_icon", arguments: { name: "bell", size: "20" } }),
+  rpc(20, "tools/call", { name: "search_icons", arguments: { query: "bell", limit: 51 } }),
+]);
+const results = modern.map((reply) => reply.result);
+assert.deepEqual(results[0].content, replies.get(3).result.content);
+assert.equal(results[1].supportedVersions[0], current);
+assert.ok(results[1].supportedVersions.includes("2025-11-25"));
+assert.deepEqual(results[1].capabilities, { tools: {} });
+assert.equal(results[1].instructions, replies.get(1).result.instructions);
+assert.deepEqual(results[2].tools, replies.get(2).result.tools);
+for (const result of results.filter(Boolean)) {
+  assert.equal(result.resultType, "complete");
+  assert.deepEqual(result._meta["io.modelcontextprotocol/serverInfo"], replies.get(1).result.serverInfo);
+}
+for (const result of [results[1], results[2]]) {
+  assert.equal(result.cacheScope, "public");
+  assert.equal(result.ttlMs, 0);
+}
+assert.equal(modern[3].error.code, -32022);
+assert.deepEqual(modern[3].error.data, { requested: "2099-01-01", supported: results[1].supportedVersions });
+for (const reply of modern.slice(4, 10)) assert.equal(reply.error.code, -32602);
+assert.equal(modern[10].error.code, -32601);
+for (const result of results.slice(11, 15)) assert.equal(result.isError, true);
+assert.match(results[12].content[0].text, /20 searches/);
+assert.match(results[13].content[0].text, /64 characters/);
+assert.deepEqual(results[15].content, replies.get(12).result.content);
+assert.equal(results[16].content[0].text.match(/- bell \(/g).length, 20);
+assert.match(results[17].content[0].text, /no match/);
+
+for (const result of results.slice(18)) assert.equal(result.isError, true);
+
+const mixedClients = runMcp([
+  { ...messages[0], params: { ...messages[0].params, protocolVersion: current } },
+  call(2, "calendar"),
+  rpc(3, "tools/call", { _meta: undefined, name: "search_icons", arguments: { query: "x".repeat(2000) } }),
+  rpc(4, "tools/list", { _meta: { progressToken: "legacy" } }),
+]);
+assert.equal(mixedClients[0].result.protocolVersion, "2025-11-25");
+assert.equal(mixedClients[1].result.resultType, "complete");
+assert.equal(mixedClients[2].result.isError, true);
+assert.deepEqual(mixedClients[3].result, { tools: results[2].tools });
 
 const corrected = cli("search", "calender");
 assert.equal(corrected.status, 0);
