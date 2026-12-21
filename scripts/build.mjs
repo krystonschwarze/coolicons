@@ -157,6 +157,11 @@ function buildTool(name, bin) {
   rmSync(staged, { recursive: true, force: true });
   cpSync(path.join(dir, "src"), staged, { recursive: true });
   cpSync(path.join(root, "packages/cli/src/core.js"), path.join(staged, "core.js"));
+  if (name === "cli") {
+    const parser = path.join(root, "node_modules/@babel/parser");
+    cpSync(path.join(parser, "lib/index.js"), path.join(staged, "vendor/parser.cjs"));
+    cpSync(path.join(parser, "LICENSE"), path.join(staged, "vendor/parser.LICENSE"));
+  }
   if (!existsSync(searchFile)) throw new Error("icons/search.js is missing, run pnpm icons:public in the monorepo");
   cpSync(searchFile, path.join(staged, "search.js"));
   const index = checkIndex(manifest);

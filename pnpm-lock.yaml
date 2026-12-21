@@ -11,6 +11,9 @@ importers:
       '@arethetypeswrong/cli':
         specifier: 0.18.5
         version: 0.18.5
+      '@babel/parser':
+        specifier: 7.29.9
+        version: 7.29.9
       '@coolicons/react':
         specifier: link:packages/react
         version: link:packages/react
