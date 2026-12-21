@@ -93,9 +93,11 @@ export function suggest(input, limit = 5) {
   if (!name) return [];
   const found = search(name.replaceAll("-", " "), limit).icons.map((icon) => icon.name);
   if (found.length >= limit) return found;
+  const maxCost = Math.max(2, Math.floor(name.length / 3));
   const near = iconSet()
-    .icons.map((icon) => ({ name: icon.name, cost: distance(name, icon.name) }))
-    .filter((entry) => entry.cost <= Math.max(2, Math.floor(name.length / 3)) && !found.includes(entry.name))
+    .icons.filter((icon) => Math.abs(name.length - icon.name.length) <= maxCost && !found.includes(icon.name))
+    .map((icon) => ({ name: icon.name, cost: distance(name, icon.name) }))
+    .filter((entry) => entry.cost <= maxCost)
     .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))
     .map((entry) => entry.name);
   return [...found, ...near].slice(0, limit);

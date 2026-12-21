@@ -4,7 +4,16 @@ import { createInterface } from "node:readline";
 import { component, findIcon, iconSet, LookupError, RADII, SITE, STROKED, STYLES, search, searchPartial, suggest, svg, usage } from "./core.js";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const CURRENT = "2026-07-28";
+const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const SUPPORTED = [CURRENT, ...LEGACY];
+const SERVER = { name: "coolicons", title: "coolicons", version };
+const VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
+const CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities";
+const COMPLETE = { resultType: "complete", _meta: { "io.modelcontextprotocol/serverInfo": SERVER } };
+const CACHE = { ttlMs: 0, cacheScope: "public" };
+const MAX_SEARCHES = 20;
+const MAX_TERM = 64;
 
 const MISSING_ICONS = `Check synonyms, list_icons and the latest set first. For shadcn/ui, verify the registry path. If icons are still missing, link existing requests or offer one draft at https://github.com/krystonschwarze/coolicons/issues/new with each distinct icon and its use. Omit private details and let the user submit it.`;
 
@@ -32,7 +41,11 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "One search, or several separated by commas." },
+        query: {
+          type: "string",
+          maxLength: (MAX_TERM + 2) * MAX_SEARCHES,
+          description: `Up to ${MAX_SEARCHES} comma-separated searches of at most ${MAX_TERM} characters each.`,
+        },
         limit: { type: "integer", minimum: 1, maximum: 50, description: "Results per search. Default 5." },
       },
       required: ["query"],
@@ -62,7 +75,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        name: { type: "string", description: "Exact icon name from search_icons, like calendar-event." },
+        name: { type: "string", maxLength: MAX_TERM, description: "Exact icon name from search_icons, like calendar-event." },
         style,
         radius,
         size: { type: "integer", minimum: 1, description: "Width and height in pixels. Default 24." },
@@ -80,7 +93,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        names: { type: "string", description: "Exact icon names, separated by commas." },
+        names: { type: "string", maxLength: 4096, description: "Exact icon names, separated by commas." },
         framework: { type: "string", enum: ["react", "vue", "svg", "shadcn"], description: "Default react." },
         style,
         radius,
@@ -91,11 +104,12 @@ const TOOLS = [
   },
 ];
 
-const list = (value) =>
-  String(value ?? "")
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
+function list(value, key) {
+  const items = value.split(",").map((part) => part.trim()).filter(Boolean);
+  if (!items.length) throw new LookupError(`${key} is empty.`);
+  if (items.some((item) => [...item].length > MAX_TERM)) throw new LookupError(`Use at most ${MAX_TERM} characters per search or icon name.`);
+  return items;
+}
 
 function describeSet() {
   const { icons, clashes } = iconSet();
@@ -121,14 +135,13 @@ const row = (icon) => {
 };
 
 function searchIcons({ query, limit = 5 }) {
-  const searches = list(query);
-  if (!searches.length) throw new LookupError("query is empty.");
-  const count = Math.min(Math.max(Number(limit) || 5, 1), 50);
+  const searches = list(query, "query");
+  if (searches.length > MAX_SEARCHES) throw new LookupError(`Split the query into batches of at most ${MAX_SEARCHES} searches.`);
   let unmatched = false;
   const blocks = searches.map((term) => {
-    const { icons: found, corrected, query: used } = search(term, count);
+    const { icons: found, corrected, query: used } = search(term, limit);
     if (found.length) return `"${term}":${corrected.length ? ` results for "${used}".` : ""}\n${found.map(row).join("\n")}`;
-    const partial = searchPartial(term, count);
+    const partial = searchPartial(term, limit);
     if (!partial.length || partial[0].missing.length) unmatched = true;
     if (partial.length) {
       const note = partial[0].missing.length ? " no icon matches every word, weak matches below, check that they fit." : "";
@@ -146,11 +159,10 @@ function listIcons({ category, offset = 0, limit = 50 }) {
   const wanted = String(category ?? "").trim().toLowerCase();
   const members = icons.filter((icon) => icon.category.toLowerCase() === wanted);
   if (!members.length) throw new LookupError(`No category "${category ?? ""}". Categories: ${[...new Set(icons.map((icon) => icon.category))].join(", ")}.`);
-  const start = Math.max(Math.floor(Number(offset) || 0), 0);
-  const page = members.slice(start, start + Math.min(Math.max(Number(limit) || 50, 1), 200));
+  const page = members.slice(offset, offset + limit);
   if (!page.length) throw new LookupError(`${members[0].category} has ${members.length} icons, offset ${start} is past the end.`);
-  const end = start + page.length;
-  return `${members[0].category}: icons ${start + 1} to ${end} of ${members.length}.${end < members.length ? ` Next page: offset ${end}.` : ""}\n${page.map(row).join("\n")}`;
+  const end = offset + page.length;
+  return `${members[0].category}: icons ${offset + 1} to ${end} of ${members.length}.${end < members.length ? ` Next page: offset ${end}.` : ""}\n${page.map(row).join("\n")}`;
 }
 
 function getIcon({ name, style: chosen = "line", radius: corners = "regular", size = 24, strokeWidth = 2 }) {
@@ -159,8 +171,7 @@ function getIcon({ name, style: chosen = "line", radius: corners = "regular", si
 }
 
 function getUsage({ names, framework = "react", style: chosen = "line", radius: corners = "regular" }) {
-  const wanted = list(names);
-  if (!wanted.length) throw new LookupError("names is empty.");
+  const wanted = list(names, "names");
   const { install, code } = usage(wanted, { framework, style: chosen, radius: corners });
   const clashing = wanted.map(findIcon).filter((icon) => Object.hasOwn(iconSet().clashes, icon.name));
   const note = clashing.length && (framework === "react" || framework === "vue") ? `\n\nUse the Icon suffix for ${clashing.map(component).join(", ")}: the plain name is a JavaScript, browser or framework name.` : "";
@@ -170,34 +181,74 @@ function getUsage({ names, framework = "react", style: chosen = "line", radius: 
 const HANDLERS = { describe_set: describeSet, search_icons: searchIcons, list_icons: listIcons, get_icon: getIcon, get_usage: getUsage };
 
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
-const failure = (id, code, message) => send({ id, error: { code, message } });
+const failure = (id, code, message, data) => send({ id, error: { code, message, data } });
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function validateArguments(schema, args) {
+  for (const [key, rule] of Object.entries(schema.properties)) {
+    const value = args[key];
+    if (value === undefined && !schema.required?.includes(key)) continue;
+    const valid = rule.type === "integer" ? Number.isInteger(value) : typeof value === rule.type;
+    if (!valid) throw new LookupError(`${key} must be of type ${rule.type}.`);
+    if (rule.enum && !rule.enum.includes(value)) throw new LookupError(`${key} must be one of ${rule.enum.join(", ")}.`);
+    if (rule.maxLength && (value.length > 2 * rule.maxLength || [...value].length > rule.maxLength)) {
+      throw new LookupError(`${key} must be at most ${rule.maxLength} characters. Split long lists into smaller batches.`);
+    }
+    if (rule.minimum !== undefined && value < rule.minimum) throw new LookupError(`${key} must be at least ${rule.minimum}.`);
+    if (rule.maximum !== undefined && value > rule.maximum) throw new LookupError(`${key} must be at most ${rule.maximum}.`);
+  }
+}
+
+let legacyInitialized = false;
 
 function handle(message) {
   const { id, method, params = {} } = message;
-  const request = id !== undefined && id !== null;
-  if (!request) return;
-  if (method === "initialize") {
-    const asked = params.protocolVersion;
+  if (id === undefined) return;
+  if (message.jsonrpc !== "2.0" || typeof method !== "string" || !(typeof id === "string" || Number.isInteger(id))) {
+    return failure(null, -32600, "Invalid request");
+  }
+  if (!isObject(params) || (params._meta !== undefined && !isObject(params._meta))) return failure(id, -32602, "Invalid params");
+  const meta = params._meta ?? {};
+  const modern = method === "server/discover" || VERSION_KEY in meta || CAPABILITIES_KEY in meta || "io.modelcontextprotocol/clientInfo" in meta;
+  if (modern) {
+    const requested = meta[VERSION_KEY];
+    if (typeof requested !== "string" || !isObject(meta[CAPABILITIES_KEY])) {
+      return failure(id, -32602, `Provide ${VERSION_KEY} and ${CAPABILITIES_KEY} in params._meta.`);
+    }
+    if (LEGACY.includes(requested)) return failure(id, -32602, "Use initialize for legacy protocol versions.");
+    if (requested !== CURRENT) {
+      return failure(id, -32022, "Unsupported protocol version", { supported: SUPPORTED, requested });
+    }
+  } else if (method === "initialize") {
+    legacyInitialized = true;
     return send({
       id,
       result: {
-        protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
+        protocolVersion: LEGACY.includes(params.protocolVersion) ? params.protocolVersion : LEGACY[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "coolicons", title: "coolicons", version },
+        serverInfo: SERVER,
         instructions: INSTRUCTIONS,
       },
     });
+  } else if (!legacyInitialized) {
+    return failure(id, -32602, "Provide protocol metadata in params._meta or initialize a legacy session.");
   }
-  if (method === "ping") return send({ id, result: {} });
-  if (method === "tools/list") return send({ id, result: { tools: TOOLS } });
+
+  const reply = (result) => send({ id, result: modern ? { ...COMPLETE, ...result } : result });
+  if (method === "server/discover") return reply({ ...CACHE, supportedVersions: SUPPORTED, capabilities: { tools: {} }, instructions: INSTRUCTIONS });
+  if (method === "ping") return reply({});
+  if (method === "tools/list") return reply(modern ? { ...CACHE, tools: TOOLS } : { tools: TOOLS });
   if (method === "tools/call") {
-    const handler = HANDLERS[params.name];
-    if (!handler) return failure(id, -32602, `Unknown tool ${params.name}. Tools: ${Object.keys(HANDLERS).join(", ")}.`);
+    const { name, arguments: args = {} } = params;
+    if (typeof name !== "string" || !isObject(args)) return failure(id, -32602, "Expected a tool name and an arguments object.");
+    const tool = TOOLS.find((entry) => entry.name === name);
+    if (!tool) return failure(id, -32602, `Unknown tool ${name}. Tools: ${Object.keys(HANDLERS).join(", ")}.`);
     try {
-      return send({ id, result: { content: [{ type: "text", text: handler(params.arguments ?? {}) }] } });
+      validateArguments(tool.inputSchema, args);
+      return reply({ content: [{ type: "text", text: HANDLERS[name](args) }] });
     } catch (error) {
       if (!(error instanceof LookupError)) throw error;
-      return send({ id, result: { content: [{ type: "text", text: error.message }], isError: true } });
+      return reply({ content: [{ type: "text", text: error.message }], isError: true });
     }
   }
   return failure(id, -32601, `Method not found: ${method}`);

@@ -27,15 +27,19 @@ Any other client that speaks MCP over stdio:
 
 No API key, no network. The whole set ships inside the package.
 
+The server supports [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) over stdio. Clients can discover tools with `server/discover` and `tools/list` or call them directly with per-request metadata. Older clients can still use `initialize`.
+
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
 | `describe_set` | Counts, styles, radii, categories, packages and naming rules. Worth calling first |
-| `search_icons` | Find icons by name or meaning. Separate several searches with commas to resolve many names in one call |
+| `search_icons` | Find icons by name or meaning. Send up to 20 searches per call, separated by commas, with up to 64 characters each |
 | `list_icons` | Browse one category a page at a time, to compare every option in a theme |
 | `get_icon` | SVG source of one icon in any style and corner radius, with size and stroke width |
 | `get_usage` | Install command and import code for React, Vue, SVG or the shadcn/ui registry, with the entry for the chosen style and radius |
+
+Split longer lists into several calls. The server reports an error for an oversized query and never silently drops a search.
 
 A name that does not exist is answered with the closest names, so a typo resolves in one turn. A search word with a typo, like `calender`, is corrected when nothing matches, and the reply names the correction. When no icon matches every word of a search, the best partial matches come back marked weak, with the words they miss. Names that clash with JavaScript or browser globals, like `map` or `file`, come back with the `Icon` suffix (`MapIcon`).
 
