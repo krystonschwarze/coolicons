@@ -137,7 +137,7 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? "")) {
   const entry = section(version, manifest, changes, !previousVersion);
   const old = changelogSection(version, text);
   const first = text.indexOf("\n## ");
-  const next = old ? text.replace(old, entry) : first < 0 ? `${text}\n${entry}` : `${text.slice(0, first + 1)}${entry}\n${text.slice(first + 1)}`;
+  const next = old ? text.replace(old, () => `${entry}\n`) : first < 0 ? `${text}\n${entry}` : `${text.slice(0, first + 1)}${entry}\n${text.slice(first + 1)}`;
   writeFileSync(changelogFile, `${next.replace(/\n{3,}/g, "\n\n").trimEnd()}\n`);
 
   console.log(`${version} since ${previousVersion ? `v${previousVersion}` : "the start"}: new ${changes.added.length}, renamed ${changes.renamed.length}, removed ${changes.removed.length}, redrawn ${changes.redrawn.length}, category changed ${changes.recategorized.length}`);
