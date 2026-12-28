@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  2,000+ free icons in five styles, with sharp, regular or round corners,<br>
+  2,300+ free icons in five styles, with sharp, regular or round corners,<br>
   for React, Vue, shadcn/ui, SVG and Figma.
 </p>
 
@@ -24,9 +24,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffd000" alt="MIT license"></a>
 </p>
 
-| 2,000+ | 5 | 3 | 31,000+ | 500k+ |
+| 2,300+ | 5 | 3 | 35,000+ | 500k+ |
 | :---: | :---: | :---: | :---: | :---: |
-| icons in 33 categories | styles, Line to Bulk | corners, sharp to round | SVG files | Figma downloads |
+| icons in 35 categories | styles, Line to Bulk | corners, sharp to round | SVG files | Figma downloads |
 
 ## Why coolicons
 
@@ -148,7 +148,7 @@ Names are lowercase English words joined by hyphens, like `file-plus-corner`. Co
 
 Use the plain name unless JavaScript, the browser or a framework already uses it. `Map` is a JavaScript global, `File` a browser global and `Link` a component in Next.js and React Router. Importing an icon with such a name hides the original in that file, so `value instanceof File` quietly stops working. For these icons, use the suffix:
 
-`ActivityIcon`, `BluetoothIcon`, `ClipboardIcon`, `CodeIcon`, `ComponentIcon`, `FenceIcon`, `FileIcon`, `FontIcon`, `FunctionIcon`, `GamepadIcon`, `HistoryIcon`, `ImageIcon`, `InfinityIcon`, `KeyboardIcon`, `LabelIcon`, `LinkIcon`, `LockIcon`, `MapIcon`, `ModalIcon`, `NavigationIcon`, `OptionIcon`, `PresentationIcon`, `RouteIcon`, `RouterIcon`, `ScrollIcon`, `SettingsIcon`, `ShareIcon`, `TextIcon`, `TransitionIcon`, `WindowIcon`
+`ActivityIcon`, `BluetoothIcon`, `ClipboardIcon`, `CodeIcon`, `ComponentIcon`, `FenceIcon`, `FileIcon`, `FontIcon`, `FunctionIcon`, `GamepadIcon`, `HistoryIcon`, `ImageIcon`, `InfinityIcon`, `KeyboardIcon`, `LabelIcon`, `LinkIcon`, `LockIcon`, `MapIcon`, `MetaIcon`, `ModalIcon`, `NavigationIcon`, `OptionIcon`, `PresentationIcon`, `RouteIcon`, `RouterIcon`, `ScrollIcon`, `SettingsIcon`, `ShareIcon`, `TextIcon`, `TransitionIcon`, `WindowIcon`
 
 The list covers the globals of JavaScript, browsers, Node, Deno, Bun and React Native, and the exports of React, Next.js, React Router, TanStack Router, React Native, Expo Router, Vue, Vue Router, Solid, Svelte, Preact, Angular, Astro, Qwik, Lit, Inertia and Gatsby.
 
@@ -179,7 +179,7 @@ Agents do not know coolicons names from their training data. Three tools let the
 | | |
 | --- | --- |
 | [`@coolicons/mcp`](packages/mcp) | MCP server with search, SVG source and imports: `claude mcp add coolicons -- npx -y @coolicons/mcp` |
-| [`@coolicons/cli`](packages/cli) | Search and copy icons from the terminal: `npx @coolicons/cli search date` |
+| [`@coolicons/cli`](packages/cli) | Search and copy icons from the terminal: `npx @coolicons/cli search date`. `npx @coolicons/cli shadcn src` previews a switch from Lucide |
 | [Skill](skills/coolicons) | Teaches agents the packages and naming rules: `npx skills add krystonschwarze/coolicons` |
 
 All three work offline, the whole set ships with them.
