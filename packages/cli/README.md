@@ -6,6 +6,7 @@ Search [coolicons](https://coolicons.cool/?ref=npm-cli) and copy them into your 
 
 ```sh
 npx @coolicons/cli search date
+npx @coolicons/cli search turn off wifi
 npx @coolicons/cli show calendar --style fill > calendar.svg
 npx @coolicons/cli add calendar bell --style bulk --radius round --out src/icons
 ```
@@ -14,7 +15,7 @@ npx @coolicons/cli add calendar bell --style bulk --radius round --out src/icons
 
 | Command | |
 | --- | --- |
-| `search <query>` | Find icons by name or meaning, ranked like the search on coolicons.cool. Corrects typos like `calender` when nothing matches |
+| `search <query>` | Find icons by name, meaning or purpose, ranked like the search on coolicons.cool. Corrects typos like `calender` when nothing matches |
 | `show <name>` | Print one icon's SVG to stdout |
 | `add <name...>` | Write SVG files into a folder |
 | `list` | Print every icon name |
@@ -36,6 +37,8 @@ npx @coolicons/cli add calendar bell --style bulk --radius round --out src/icons
 npx @coolicons/cli list | grep chart
 npx @coolicons/cli show mail --style fill | pbcopy
 ```
+
+A search for a purpose, like `add to cart`, lists the icons that fit it as suggestions, apart from the real matches. With `--json` they carry `"suggestion": true`.
 
 A name that does not exist suggests the closest ones: `show chekc` answers with `check`.
 
