@@ -5,7 +5,8 @@ import { formatMessage } from "publint/utils";
 import { root } from "./icons.mjs";
 
 let failed = false;
-for (const name of ["svg", "react", "vue", "cli", "mcp"]) {
+const names = process.argv.slice(2);
+for (const name of names.length ? names : ["svg", "react", "vue", "cli", "mcp"]) {
   const dir = path.join(root, "packages", name);
   const { messages, pkg } = await publint({ pkgDir: dir, strict: true, level: "suggestion" });
   for (const message of messages) {
