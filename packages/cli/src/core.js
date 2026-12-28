@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { matchIntent } from "./intent.js";
 import { matchIconsCorrected, scoreIcon, searchTerms } from "./search.js";
 
 export const STYLES = ["line", "duocolor", "duotone", "fill", "bulk"];
@@ -56,8 +57,8 @@ export function checkVariant(style = "line", radius = "regular") {
 }
 
 export function search(query, limit = 10) {
-  const result = matchIconsCorrected(iconSet().icons, query);
-  return { ...result, icons: result.icons.slice(0, limit) };
+  const result = matchIntent(iconSet().icons, query);
+  return { ...result, icons: result.icons.slice(0, limit), suggestions: result.suggestions.slice(0, limit) };
 }
 
 const FILLER = new Set(["a", "an", "and", "as", "for", "icon", "icons", "in", "of", "on", "or", "the", "to", "with"]);
@@ -76,6 +77,16 @@ export function searchPartial(query, limit = 10) {
     .map(({ icon, matched }) => ({ ...icon, missing: terms.filter((term) => !matched.includes(term)) }));
 }
 
+export function findAll(query, limit = 10) {
+  const { icons, ...rest } = search(query, limit);
+  if (icons.length) return { ...rest, hits: icons, weak: [] };
+  const partial = searchPartial(query, limit);
+  const hits = partial.filter((icon) => !icon.missing.length);
+  const suggestions = rest.suggestions.filter((icon) => !hits.some(({ name }) => name === icon.name));
+  const weak = partial.filter((icon) => icon.missing.length && !suggestions.some(({ name }) => name === icon.name));
+  return { ...rest, hits, suggestions, weak };
+}
+
 function distance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
   for (let i = 1; i <= a.length; i++) {
@@ -91,7 +102,9 @@ function distance(a, b) {
 export function suggest(input, limit = 5) {
   const name = toName(input);
   if (!name) return [];
-  const found = search(name.replaceAll("-", " "), limit).icons.map((icon) => icon.name);
+  const found = matchIconsCorrected(iconSet().icons, name.replaceAll("-", " "))
+    .icons.slice(0, limit)
+    .map((icon) => icon.name);
   if (found.length >= limit) return found;
   const maxCost = Math.max(2, Math.floor(name.length / 3));
   const near = iconSet()

@@ -11,7 +11,7 @@ coolicons is an open source icon set under the MIT license. Every icon comes in 
 
 Language models do not know coolicons names, and a wrong name breaks the build. Every name you write must come from one of these sources, in this order:
 
-1. **The coolicons MCP server**, if it is connected: `search_icons` with several names separated by commas, then `get_usage` for the import line. Without it, `npx @coolicons/cli search <query>` gives the same results in the terminal. Results marked weak match only some words of the search: use one only if it really fits, otherwise browse the category with `list_icons` (`npx @coolicons/cli list --category <name>`) or tell the user that nothing fits.
+1. **The coolicons MCP server**, if it is connected: `search_icons` with several names separated by commas, then `get_usage` for the import line. Without it, `npx @coolicons/cli search <query>` gives the same results in the terminal. You can also search for a purpose, like `add to cart` or `turn off wifi`: suggestions fit what the words mean, so check them. Results marked weak match only some words of the search: use one only if it really fits, otherwise browse the category with `list_icons` (`npx @coolicons/cli list --category <name>`) or tell the user that nothing fits.
 
 2. **The installed package**, which matches the project's version. Both packages list every name in `dist/names.d.ts`:
 
@@ -135,4 +135,5 @@ It loads all icons of one style and radius on first use. Prefer static imports e
 1. Find the imports of the old library in the code, not in `package.json`.
 2. Map each icon by meaning with the tags in [references/icons.md](references/icons.md), then confirm every target name in the installed package or the shadcn registry.
 3. Keep `size`, `className`, `style` and event handlers. Translate `strokeWidth` only for stroked styles.
-4. List every icon without a confident match and ask before changing those call sites. Follow [When no icon fits](#when-no-icon-fits) for missing icons.
+4. From Lucide in React or shadcn/ui, `npx @coolicons/cli shadcn src` previews the reviewed replacements as a diff, and `--write` applies them. It leaves uncertain icons on Lucide.
+5. List every icon without a confident match and ask before changing those call sites. Follow [When no icon fits](#when-no-icon-fits) for missing icons.

@@ -58,6 +58,9 @@ const messages = [
   { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "search_icons", arguments: { query: "calender" } } },
   { jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "search_icons", arguments: { query: "qzxxq, bell, xxqzq" } } },
   { jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "search_icons", arguments: { query: "icon for settings" } } },
+  { jsonrpc: "2.0", id: 15, method: "tools/call", params: { name: "search_icons", arguments: { query: "add to cart, turn off wifi" } } },
+  { jsonrpc: "2.0", id: 16, method: "tools/call", params: { name: "search_icons", arguments: { query: "calendar qzxxq" } } },
+  { jsonrpc: "2.0", id: 17, method: "tools/call", params: { name: "list_icons", arguments: { category: "calendar", offset: 5000 } } },
 ];
 function runMcp(requests) {
   const input = requests.map((message) => JSON.stringify(message)).join("\n");
@@ -68,7 +71,7 @@ function runMcp(requests) {
 }
 
 const replies = new Map(runMcp(messages).map((reply) => [reply.id, reply]));
-assert.equal(replies.size, 14);
+assert.equal(replies.size, 17);
 assert.equal(replies.get(1).result.protocolVersion, "2025-06-18");
 assert.ok(replies.get(1).result.instructions.includes("Never guess"));
 assert.deepEqual(
@@ -89,8 +92,8 @@ const calendar = index.icons.filter((icon) => icon.category === "Calendar");
 assert.match(replies.get(9).result.content[0].text, new RegExp(`^Calendar: icons 3 to 5 of ${calendar.length}\\. Next page: offset 5\\.\\n- ${calendar[2].name} \\(`));
 assert.equal(replies.get(10).result.isError, true);
 assert.match(replies.get(10).result.content[0].text, /Categories: .*Calendar/);
-assert.match(replies.get(11).result.content[0].text, /"dark mode toggle": no icon matches every word/);
-assert.match(replies.get(11).result.content[0].text, /weak: no /);
+assert.match(replies.get(11).result.content[0].text, /"dark mode toggle":\nSuggestions, check that they fit:\n- /);
+assert.match(replies.get(11).result.content[0].text, /Weak matches by some words, check that they fit:\n.*weak: no /);
 assert.match(replies.get(11).result.content[0].text, /"icon for settings":\n- settings \(SettingsIcon/);
 
 assert.match(replies.get(12).result.content[0].text, /^"calender": results for "calendar"\.\n- calendar \(/);
@@ -101,12 +104,18 @@ for (const tool of replies.get(2).result.tools) {
   assert.equal(tool.annotations.readOnlyHint, true);
   assert.equal(tool.annotations.openWorldHint, false);
 }
-for (const id of [4, 6, 12, 14]) assert.ok(!replies.get(id).result.content[0].text.includes(requestUrl));
+const purpose = replies.get(15).result.content[0].text;
+assert.match(purpose, /"add to cart":\n- shopping-bag-plus \([^\n]*\n(?:- [^\n]*\n)*?Suggestions, check that they fit:\n- shopping-cart \(/);
+assert.match(purpose, /"turn off wifi":[^"]*- wifi-off \(/);
+assert.match(replies.get(16).result.content[0].text, /"calendar qzxxq": no icon matches every word, weak matches below/);
+assert.equal(replies.get(17).result.isError, true);
+assert.match(replies.get(17).result.content[0].text, /offset 5000 is past the end/);
+for (const id of [4, 6, 11, 12, 14, 15]) assert.ok(!replies.get(id).result.content[0].text.includes(requestUrl));
 const mixed = replies.get(13).result.content[0].text;
 assert.match(mixed, /"qzxxq": no match\./);
 assert.match(mixed, /- bell \(Bell/);
 assert.match(mixed, /"xxqzq": no match\./);
-for (const id of [11, 13]) {
+for (const id of [13, 16]) {
   const links = replies.get(id).result.content[0].text.match(/https:\/\/github\.com\/\S+/g);
   assert.deepEqual(links, [requestUrl]);
 }
@@ -184,7 +193,17 @@ assert.equal(corrected.status, 0);
 assert.match(corrected.stderr, /Results for "calendar"/);
 assert.match(corrected.stdout, /^calendar /);
 
-const weak = cli("search", "dark", "mode", "toggle");
+const meant = cli("search", "turn", "off", "wifi");
+assert.equal(meant.status, 0);
+assert.match(meant.stderr, /Suggestions, check that they fit:/);
+assert.match(meant.stdout, /^wifi-off .*  suggestion  /m);
+const named = JSON.parse(cli("search", "bell", "--json").stdout);
+assert.equal(named[0].name, "bell");
+assert.ok(!named[0].suggestion);
+const guessed = JSON.parse(cli("search", "add", "to", "cart", "--json").stdout);
+assert.ok(guessed.length && guessed.every((icon) => icon.component && icon.suggestion === true));
+
+const weak = cli("search", "calendar", "qzxxq");
 assert.equal(weak.status, 1);
 assert.match(weak.stderr, /Weak matches by some words/);
 assert.match(weak.stdout, /weak: no /);

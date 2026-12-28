@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { component, findIcon, iconSet, LookupError, RADII, SITE, STROKED, STYLES, search, searchPartial, suggest, svg, usage } from "./core.js";
+import { component, findIcon, iconSet, LookupError, RADII, SITE, STROKED, STYLES, findAll, suggest, svg, usage } from "./core.js";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const CURRENT = "2026-07-28";
@@ -17,7 +17,7 @@ const MAX_TERM = 64;
 
 const MISSING_ICONS = `Check synonyms, list_icons and the latest set first. For shadcn/ui, verify the registry path. If icons are still missing, link existing requests or offer one draft at https://github.com/krystonschwarze/coolicons/issues/new with each distinct icon and its use. Omit private details and let the user submit it.`;
 
-const INSTRUCTIONS = `coolicons is an open source icon set (MIT) in five styles and three corner radii. Never guess an icon name: resolve every name with search_icons before writing code, and look up several names in one call by separating them with commas. Results marked weak match only some words: check that they fit, and if nothing fits, tell the user instead of using a similar icon. To see every option in a theme, browse a category from describe_set with list_icons. Use get_usage for the exact import line, it applies the style and radius entry and the Icon suffix for names that clash with JavaScript or browser globals.
+const INSTRUCTIONS = `coolicons is an open source icon set (MIT) in five styles and three corner radii. Never guess an icon name: resolve every name with search_icons before writing code, and look up several names in one call by separating them with commas. Suggestions fit what the words mean, not a name or tag, and results marked weak match only some words: check that they fit, and if nothing fits, tell the user instead of using a similar icon. To see every option in a theme, browse a category from describe_set with list_icons. Use get_usage for the exact import line, it applies the style and radius entry and the Icon suffix for names that clash with JavaScript or browser globals.
 
 When adding or migrating icons, leave uncertain matches unchanged and ask the user. ${MISSING_ICONS} Prefill the link with a URL-encoded title ("Icon request: " plus the topic) and body. Never post automatically.`;
 
@@ -37,7 +37,7 @@ const TOOLS = [
     name: "search_icons",
     title: "Search coolicons",
     description:
-      "Find coolicons by name or meaning, ranked: exact name, then name parts, then tags like date for calendar. Separate several searches with commas to resolve many names in one call, like \"delete, settings, chevron down\".",
+      "Find coolicons by name or meaning, ranked: exact name, then name parts, then tags like date for calendar. A purpose like \"turn off wifi\" also finds icons, listed as suggestions below the matches. Separate several searches with commas to resolve many names in one call, like \"delete, settings, chevron down\".",
     inputSchema: {
       type: "object",
       properties: {
@@ -139,14 +139,20 @@ function searchIcons({ query, limit = 5 }) {
   if (searches.length > MAX_SEARCHES) throw new LookupError(`Split the query into batches of at most ${MAX_SEARCHES} searches.`);
   let unmatched = false;
   const blocks = searches.map((term) => {
-    const { icons: found, corrected, query: used } = search(term, limit);
-    if (found.length) return `"${term}":${corrected.length ? ` results for "${used}".` : ""}\n${found.map(row).join("\n")}`;
-    const partial = searchPartial(term, limit);
-    if (!partial.length || partial[0].missing.length) unmatched = true;
-    if (partial.length) {
-      const note = partial[0].missing.length ? " no icon matches every word, weak matches below, check that they fit." : "";
-      return `"${term}":${note}\n${partial.map(row).join("\n")}`;
+    const { hits, corrected, query: used, suggestions, weak } = findAll(term, limit);
+    const lines = [];
+    if (hits.length) lines.push(corrected.length ? ` results for "${used}".` : "", ...hits.map(row));
+    if (suggestions.length) {
+      if (!hits.length) lines.push("");
+      lines.push("Suggestions, check that they fit:", ...suggestions.map(row));
     }
+    if (weak.length) {
+      if (!lines.length) lines.push(" no icon matches every word, weak matches below, check that they fit.");
+      else lines.push("Weak matches by some words, check that they fit:");
+      lines.push(...weak.map(row));
+    }
+    if (!hits.length && !suggestions.length) unmatched = true;
+    if (lines.length) return `"${term}":${lines.join("\n")}`;
     const near = suggest(term);
     return `"${term}": no match.${near.length ? ` Close names: ${near.join(", ")}.` : ""}`;
   });
@@ -160,7 +166,7 @@ function listIcons({ category, offset = 0, limit = 50 }) {
   const members = icons.filter((icon) => icon.category.toLowerCase() === wanted);
   if (!members.length) throw new LookupError(`No category "${category ?? ""}". Categories: ${[...new Set(icons.map((icon) => icon.category))].join(", ")}.`);
   const page = members.slice(offset, offset + limit);
-  if (!page.length) throw new LookupError(`${members[0].category} has ${members.length} icons, offset ${start} is past the end.`);
+  if (!page.length) throw new LookupError(`${members[0].category} has ${members.length} icons, offset ${offset} is past the end.`);
   const end = offset + page.length;
   return `${members[0].category}: icons ${offset + 1} to ${end} of ${members.length}.${end < members.length ? ` Next page: offset ${end}.` : ""}\n${page.map(row).join("\n")}`;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { component, findIcon, iconSet, LookupError, RADII, search, searchPartial, STYLES, svg } from "./core.js";
+import { component, findAll, findIcon, iconSet, LookupError, RADII, search, STYLES, svg } from "./core.js";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -10,7 +10,7 @@ const HELP = `coolicons ${version}
 Search coolicons and copy them into your project. No network, the whole set ships in this package.
 
 Usage
-  coolicons search <query>          Find icons by name or meaning, ranked
+  coolicons search <query>          Find icons by name, meaning or purpose, ranked
   coolicons show <name>             Print one icon's SVG to stdout
   coolicons add <name...>           Write SVG files into a folder
   coolicons list                    Print every icon name
@@ -30,6 +30,7 @@ Options
 
 Examples
   npx @coolicons/cli search date
+  npx @coolicons/cli search turn off wifi
   npx @coolicons/cli show calendar --style fill > calendar.svg
   npx @coolicons/cli add calendar bell --style bulk --radius round --out src/icons
   npx @coolicons/cli shadcn --help
@@ -72,27 +73,26 @@ function run({ command, words, options }) {
   if (command === "search") {
     const query = words.join(" ");
     if (!query) throw new LookupError("search needs a query, like: coolicons search date");
-    const { icons: results, corrected, query: used } = search(query, Number(options.limit ?? 20));
-    if (corrected.length) say(`Results for "${used}"`);
-    if (options.json) return out(JSON.stringify(results.map((icon) => ({ ...icon, component: component(icon) })), null, 2));
-    const rows = (icons) => {
-      const width = Math.max(...icons.map((icon) => icon.name.length));
-      for (const icon of icons) out(`${icon.name.padEnd(width)}  ${component(icon)}  ${icon.category}${icon.missing?.length ? `  weak: no ${icon.missing.join(", ")}` : ""}${icon.keywords.length ? `  ${icon.keywords.join(", ")}` : ""}`);
-    };
-    if (!results.length) {
-      const partial = searchPartial(query, Number(options.limit ?? 20));
-      if (partial.length && !partial[0].missing.length) {
-        rows(partial);
-        say(`${partial.length} of ${iconSet().icons.length} icons`);
-        return;
-      }
-      say(`No icon matches "${query}".${partial.length ? " Weak matches by some words, check that they fit:" : ""}`);
-      if (partial.length) rows(partial);
-      process.exitCode = 1;
-      return;
+    const limit = Number(options.limit ?? 20);
+    if (options.json) {
+      const { icons, suggestions } = search(query, limit);
+      const entry = (icon) => ({ ...icon, component: component(icon) });
+      return out(JSON.stringify([...icons.map(entry), ...suggestions.map((icon) => ({ ...entry(icon), suggestion: true }))], null, 2));
     }
-    rows(results);
-    say(`${results.length} of ${iconSet().icons.length} icons`);
+    const { hits, corrected, query: used, suggestions, weak } = findAll(query, limit);
+    const width = Math.max(0, ...[...hits, ...suggestions, ...weak].map((icon) => icon.name.length));
+    const rows = (icons, label = "") => {
+      for (const icon of icons) out(`${icon.name.padEnd(width)}  ${component(icon)}  ${icon.category}${label}${icon.missing?.length ? `  weak: no ${icon.missing.join(", ")}` : ""}${icon.keywords.length ? `  ${icon.keywords.join(", ")}` : ""}`);
+    };
+    if (corrected.length) say(`Results for "${used}"`);
+    if (!hits.length && !suggestions.length) say(`No icon matches "${query}".`);
+    rows(hits);
+    if (suggestions.length) say("Suggestions, check that they fit:");
+    rows(suggestions, "  suggestion");
+    if (weak.length) say("Weak matches by some words, check that they fit:");
+    rows(weak);
+    if (hits.length + suggestions.length) say(`${hits.length + suggestions.length} of ${iconSet().icons.length} icons`);
+    else process.exitCode = 1;
     return;
   }
 
