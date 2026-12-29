@@ -1,14 +1,4 @@
-import { h } from "vue";
-
-const STROKE = { stroke: "currentColor", "stroke-linecap": "round", "stroke-linejoin": "round" };
-const PAINTS = [
-  STROKE,
-  { ...STROKE, "stroke-opacity": 0.4 },
-  { fill: "currentColor" },
-  { fill: "currentColor", "fill-opacity": 0.2 },
-  { fill: "currentColor", "fill-opacity": 0.4 },
-];
-const SECONDARY = [null, ["stroke", "stroke-opacity"], null, ["fill", "fill-opacity"], ["fill", "fill-opacity"]];
+import { createVNode } from "vue";
 
 export const ICON_PROPS = {
   size: { type: [Number, String], default: 24 },
@@ -18,17 +8,80 @@ export const ICON_PROPS = {
   secondaryOpacity: { type: [Number, String], default: undefined },
 };
 
-function pathProps(paint, strokeWidth, secondaryColor, secondaryOpacity) {
-  const props = paint < 2 ? { ...PAINTS[paint], "stroke-width": strokeWidth } : { ...PAINTS[paint] };
-  const layer = SECONDARY[paint];
-  if (layer && secondaryColor != null) props[layer[0]] = secondaryColor;
-  if (layer && secondaryOpacity != null) props[layer[1]] = secondaryOpacity;
-  return props;
+const defaultPropsCache = new WeakMap();
+
+function buildPathProps(paint, d, strokeWidth, secondaryColor, secondaryOpacity) {
+  if (paint === 0) {
+    return { d, stroke: "currentColor", "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-width": strokeWidth };
+  }
+  if (paint === 1) {
+    return {
+      d,
+      stroke: secondaryColor != null ? secondaryColor : "currentColor",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "stroke-opacity": secondaryOpacity != null ? secondaryOpacity : 0.4,
+      "stroke-width": strokeWidth,
+    };
+  }
+  if (paint === 2) {
+    return { d, fill: "currentColor" };
+  }
+  const fill = secondaryColor != null ? secondaryColor : "currentColor";
+  const fillOpacity = secondaryOpacity != null ? secondaryOpacity : paint === 3 ? 0.2 : 0.4;
+  return { d, fill, "fill-opacity": fillOpacity };
 }
 
-export function renderIcon(nodes, { size = 24, strokeWidth = 2, title, secondaryColor, secondaryOpacity }, children) {
+function buildDefaultProps(nodes) {
+  return nodes.map(([paint, d]) => buildPathProps(paint, d, 2, undefined, undefined));
+}
+
+function getDefaultProps(nodes) {
+  let cached = defaultPropsCache.get(nodes);
+  if (cached === undefined) {
+    cached = buildDefaultProps(nodes);
+    defaultPropsCache.set(nodes, cached);
+  }
+  return cached;
+}
+
+function renderWithDefaultProps(nodes, defaultProps, props, children) {
+  const size = props.size === undefined ? 24 : props.size;
+  const strokeWidth = props.strokeWidth === undefined ? 2 : props.strokeWidth;
+  const title = props.title;
+  const secondaryColor = props.secondaryColor;
+  const secondaryOpacity = props.secondaryOpacity;
   const labelled = title != null && title !== "";
-  return h(
+  const isDefault = strokeWidth === 2 && secondaryColor == null && secondaryOpacity == null;
+  const len = nodes.length;
+
+  let vnodes;
+  if (!labelled && children === undefined) {
+    if (len === 0) {
+      vnodes = null;
+    } else {
+      vnodes = new Array(len);
+      for (let i = 0; i < len; i++) {
+        vnodes[i] = createVNode(
+          "path",
+          isDefault ? defaultProps[i] : buildPathProps(nodes[i][0], nodes[i][1], strokeWidth, secondaryColor, secondaryOpacity),
+        );
+      }
+    }
+  } else {
+    vnodes = [labelled ? createVNode("title", null, title) : null];
+    for (let i = 0; i < len; i++) {
+      vnodes.push(
+        createVNode(
+          "path",
+          isDefault ? defaultProps[i] : buildPathProps(nodes[i][0], nodes[i][1], strokeWidth, secondaryColor, secondaryOpacity),
+        ),
+      );
+    }
+    vnodes.push(children);
+  }
+
+  return createVNode(
     "svg",
     {
       width: size,
@@ -39,16 +92,22 @@ export function renderIcon(nodes, { size = 24, strokeWidth = 2, title, secondary
       role: labelled ? "img" : undefined,
       "aria-hidden": labelled ? undefined : "true",
     },
-    [
-      labelled ? h("title", title) : null,
-      ...nodes.map(([paint, d]) => h("path", { d, ...pathProps(paint, strokeWidth, secondaryColor, secondaryOpacity) })),
-      children,
-    ],
+    vnodes,
   );
 }
 
+export function renderIcon(nodes, props, children) {
+  return renderWithDefaultProps(nodes, getDefaultProps(nodes), props, children);
+}
+
 export function createIcon(displayName, nodes) {
-  const Icon = (props, { slots }) => renderIcon(nodes, props, slots.default?.());
+  // Cache immutable default path prop objects (not VNodes, which capture
+  // currentRenderingInstance and would retain the first app context).
+  let defaultProps;
+  const Icon = (props, { slots }) => {
+    if (defaultProps === undefined) defaultProps = buildDefaultProps(nodes);
+    return renderWithDefaultProps(nodes, defaultProps, props, slots.default?.());
+  };
   Icon.props = ICON_PROPS;
   Icon.displayName = displayName;
   return Icon;
