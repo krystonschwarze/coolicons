@@ -4,8 +4,8 @@ import { checkIndex, loadIcons, root } from "./icons.mjs";
 
 export const referenceFile = path.join(root, "skills/coolicons/references/icons.md");
 
-export function skillReference() {
-  const { manifest, icons } = loadIcons();
+export function skillReference(loaded = loadIcons()) {
+  const { manifest, icons } = loaded;
   const index = checkIndex(manifest);
   const { version } = JSON.parse(readFileSync(path.join(root, "packages/react/package.json"), "utf8"));
   const keywords = new Map(index.icons.map((icon) => [icon.name, icon.keywords]));
