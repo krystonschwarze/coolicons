@@ -207,5 +207,8 @@ const weak = cli("search", "calendar", "qzxxq");
 assert.equal(weak.status, 1);
 assert.match(weak.stderr, /Weak matches by some words/);
 assert.match(weak.stdout, /weak: no /);
+assert.equal(cli("search", "calendar", "qzxxq", "--limit", "2.5").status, 1);
+assert.equal(cli("search", "calendar", "qzxxq", "--limit", "-1").status, 1);
+assert.equal(cli("search", "calendar", "qzxxq", "--limit", "abc").status, 1);
 
 console.log(`cli and mcp match the export, ${((performance.now() - started) / 1000).toFixed(1)} s`);

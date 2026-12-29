@@ -12,6 +12,8 @@ const read = (file) => JSON.parse(readFileSync(new URL(`./data/${file}`, import.
 let set;
 const chunks = new Map();
 let byName;
+let byNameLength;
+let componentNames;
 
 export function iconSet() {
   set ??= read("index.json");
@@ -21,6 +23,39 @@ export function iconSet() {
 function lookup() {
   byName ??= new Map(iconSet().icons.map((icon) => [icon.name, icon]));
   return byName;
+}
+
+// 26-bit lowercase ASCII letter presence mask. Each edit removes at most one
+// distinct missing letter (and transpositions remove none), so both directional
+// set-difference counts are sound lower bounds on OSA Damerau-Levenshtein distance.
+function letterMask(str) {
+  let mask = 0;
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i) - 97;
+    if (code >= 0 && code < 26) mask |= 1 << code;
+  }
+  return mask;
+}
+
+function popcount(x) {
+  x -= (x >>> 1) & 0x55555555;
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+function namesByLength() {
+  if (byNameLength) return byNameLength;
+  byNameLength = new Map();
+  for (const icon of iconSet().icons) {
+    const len = icon.name.length;
+    let bucket = byNameLength.get(len);
+    if (!bucket) {
+      bucket = [];
+      byNameLength.set(len, bucket);
+    }
+    bucket.push({ name: icon.name, mask: letterMask(icon.name) });
+  }
+  return byNameLength;
 }
 
 export class LookupError extends Error {
@@ -66,37 +101,109 @@ const FILLER = new Set(["a", "an", "and", "as", "for", "icon", "icons", "in", "o
 export function searchPartial(query, limit = 10) {
   const terms = searchTerms(query).filter((term) => !FILLER.has(term));
   if (!terms.length) return [];
-  return iconSet()
-    .icons.map((icon) => {
-      const scores = terms.map((term) => scoreIcon(icon, [term]));
-      return { icon, matched: terms.filter((_, i) => scores[i]), rank: scores.reduce((sum, score) => sum + score, 0) };
-    })
-    .filter((entry) => entry.matched.length)
-    .sort((a, b) => b.matched.length - a.matched.length || b.rank - a.rank || a.icon.name.length - b.icon.name.length || a.icon.name.localeCompare(b.icon.name))
-    .slice(0, limit)
-    .map(({ icon, matched }) => ({ ...icon, missing: terms.filter((term) => !matched.includes(term)) }));
+  const termArgs = terms.map((term) => [term]);
+  const entries = [];
+  for (const icon of iconSet().icons) {
+    let matchCount = 0;
+    let rank = 0;
+    let missing = null;
+    for (let t = 0; t < terms.length; t++) {
+      const score = scoreIcon(icon, termArgs[t]);
+      if (score) {
+        matchCount++;
+        rank += score;
+      } else {
+        missing ??= [];
+        missing.push(terms[t]);
+      }
+    }
+    if (matchCount) entries.push({ icon, matchCount, rank, missing: missing ?? [] });
+  }
+  entries.sort(
+    (a, b) =>
+      b.matchCount - a.matchCount ||
+      b.rank - a.rank ||
+      a.icon.name.length - b.icon.name.length ||
+      a.icon.name.localeCompare(b.icon.name),
+  );
+  return entries.slice(0, limit).map(({ icon, missing }) => ({ ...icon, missing }));
 }
 
 export function findAll(query, limit = 10) {
   const { icons, ...rest } = search(query, limit);
   if (icons.length) return { ...rest, hits: icons, weak: [] };
   const partial = searchPartial(query, limit);
-  const hits = partial.filter((icon) => !icon.missing.length);
-  const suggestions = rest.suggestions.filter((icon) => !hits.some(({ name }) => name === icon.name));
-  const weak = partial.filter((icon) => icon.missing.length && !suggestions.some(({ name }) => name === icon.name));
+  const hits = [];
+  const hitNames = new Set();
+  for (const icon of partial) {
+    if (!icon.missing.length) {
+      hits.push(icon);
+      hitNames.add(icon.name);
+    }
+  }
+  const suggestions = [];
+  const suggestionNames = new Set();
+  for (const icon of rest.suggestions) {
+    if (!hitNames.has(icon.name)) {
+      suggestions.push(icon);
+      suggestionNames.add(icon.name);
+    }
+  }
+  const weak = [];
+  for (const icon of partial) {
+    if (icon.missing.length && !suggestionNames.has(icon.name)) weak.push(icon);
+  }
   return { ...rest, hits, suggestions, weak };
 }
 
-function distance(a, b) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-    }
+let distPrev2 = new Int32Array(64);
+let distPrev1 = new Int32Array(64);
+let distCurr = new Int32Array(64);
+
+function distance(a, b, maxCost) {
+  const al = a.length;
+  const bl = b.length;
+  if (Math.abs(al - bl) > maxCost) return maxCost + 1;
+  const needed = bl + 1;
+  if (distCurr.length < needed) {
+    const cap = Math.max(needed, distCurr.length * 2);
+    distPrev2 = new Int32Array(cap);
+    distPrev1 = new Int32Array(cap);
+    distCurr = new Int32Array(cap);
   }
-  return d[a.length][b.length];
+  let p2 = distPrev2;
+  let p1 = distPrev1;
+  let cur = distCurr;
+  for (let j = 0; j <= bl; j++) p1[j] = j;
+  for (let i = 1; i <= al; i++) {
+    const ai = a.charCodeAt(i - 1);
+    const aiPrev = i > 1 ? a.charCodeAt(i - 2) : -1;
+    cur[0] = i;
+    let rowMin = i;
+    for (let j = 1; j <= bl; j++) {
+      const bj = b.charCodeAt(j - 1);
+      const cost = ai === bj ? 0 : 1;
+      let val = p1[j] + 1;
+      const ins = cur[j - 1] + 1;
+      if (ins < val) val = ins;
+      const sub = p1[j - 1] + cost;
+      if (sub < val) val = sub;
+      if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && aiPrev === bj) {
+        const trans = p2[j - 2] + 1;
+        if (trans < val) val = trans;
+      }
+      cur[j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    // Exact early exit: every cell in row i+1 (including transpositions via
+    // p2[j-2] + 1, since rowMin(i-1) >= rowMin(i) - 1) is >= rowMin(i).
+    if (rowMin > maxCost) return maxCost + 1;
+    const tmp = p2;
+    p2 = p1;
+    p1 = cur;
+    cur = tmp;
+  }
+  return p1[bl];
 }
 
 export function suggest(input, limit = 5) {
@@ -106,22 +213,41 @@ export function suggest(input, limit = 5) {
     .icons.slice(0, limit)
     .map((icon) => icon.name);
   if (found.length >= limit) return found;
+  const foundSet = new Set(found);
   const maxCost = Math.max(2, Math.floor(name.length / 3));
-  const near = iconSet()
-    .icons.filter((icon) => Math.abs(name.length - icon.name.length) <= maxCost && !found.includes(icon.name))
-    .map((icon) => ({ name: icon.name, cost: distance(name, icon.name) }))
-    .filter((entry) => entry.cost <= maxCost)
-    .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))
-    .map((entry) => entry.name);
-  return [...found, ...near].slice(0, limit);
+  const buckets = namesByLength();
+  const nameMask = letterMask(name);
+  const minLen = Math.max(1, name.length - maxCost);
+  const maxLen = name.length + maxCost;
+  const near = [];
+  for (let len = minLen; len <= maxLen; len++) {
+    const bucket = buckets.get(len);
+    if (!bucket) continue;
+    for (let i = 0; i < bucket.length; i++) {
+      const { name: candidate, mask } = bucket[i];
+      if (popcount(nameMask & ~mask) > maxCost || popcount(mask & ~nameMask) > maxCost) continue;
+      if (foundSet.has(candidate)) continue;
+      const cost = distance(name, candidate, maxCost);
+      if (cost <= maxCost) near.push({ name: candidate, cost });
+    }
+  }
+  near.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+  const out = found.slice();
+  for (let i = 0; i < near.length && out.length < limit; i++) out.push(near[i].name);
+  return out;
 }
 
 export function component(icon) {
+  componentNames ??= new Map();
+  let cached = componentNames.get(icon.name);
+  if (cached !== undefined) return cached;
   const pascal = icon.name
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
-  return Object.hasOwn(iconSet().clashes, icon.name) ? `${pascal}Icon` : pascal;
+  cached = Object.hasOwn(iconSet().clashes, icon.name) ? `${pascal}Icon` : pascal;
+  componentNames.set(icon.name, cached);
+  return cached;
 }
 
 export function svg(input, { style = "line", radius = "regular", size = 24, strokeWidth = 2 } = {}) {

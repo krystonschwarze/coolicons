@@ -1,10 +1,9 @@
 import { ACTIONS, FILLER, LOOSE, MEANINGS } from "./intent-list.js";
-import { matchIconsCorrected, scoreIcon, searchTerms } from "./search.js";
+import { matchIconsCorrected, searchTerms, singulars } from "./search.js";
 
 const LIMIT = 8;
 const ROOM = 12;
 const LONGEST = 5;
-const WHOLE_WORD = 35;
 
 const words = (text) => text.split(/\s+/).filter(Boolean);
 const rows = (text) => text.trim().split("\n");
@@ -87,25 +86,55 @@ const lexicons = new WeakMap();
 function lexicon(icons) {
   const cached = lexicons.get(icons);
   if (cached) return cached;
+  const { marks } = phrases();
   const byWord = new Map();
   const byName = new Map();
+  const byPrefix = new Map();
+  const tailParts = new Map();
+  const markedSet = new Set();
+  const wholeWords = new Map();
+
   for (const icon of icons) {
-    byName.set(icon.name, icon);
-    const parts = icon.name.split("-");
+    const name = icon.name;
+    byName.set(name, icon);
+    const parts = name.split("-");
+    const tail = parts.slice(1);
+    tailParts.set(icon, tail);
+    if (tail.some((part) => marks.has(part))) markedSet.add(icon);
+
+    const whole = new Set([name]);
+    let prefix = parts[0];
+    for (let k = 1; k < parts.length; k++) {
+      const list = byPrefix.get(prefix);
+      if (list) list.push(icon);
+      else byPrefix.set(prefix, [icon]);
+      whole.add(prefix);
+      prefix = `${prefix}-${parts[k]}`;
+    }
+
     const scores = new Map();
     icon.keywords.forEach((word, k) => {
       scores.set(word, 45 - Math.min(k, 9));
+      whole.add(word);
     });
     parts.forEach((word, k) => {
       scores.set(word, Math.max(scores.get(word) ?? 0, k ? 70 : 80));
+      whole.add(word);
+      for (const form of singulars(word)) whole.add(form);
     });
+    for (const group of icon.category.toLowerCase().split(/[^a-z0-9]+/)) {
+      if (group) whole.add(group);
+    }
+    wholeWords.set(icon, whole);
+
     for (const [word, score] of scores) {
-      const entry = { icon, score: icon.name === word ? 100 : score };
-      if (byWord.has(word)) byWord.get(word).push(entry);
+      const entry = { icon, score: name === word ? 100 : score };
+      const list = byWord.get(word);
+      if (list) list.push(entry);
       else byWord.set(word, [entry]);
     }
   }
-  const built = { byWord, byName };
+  const built = { byWord, byName, byPrefix, tailParts, markedSet, wholeWords };
   lexicons.set(icons, built);
   return built;
 }
@@ -133,10 +162,12 @@ function forms(word) {
   return found;
 }
 
-const wholeWord = (icon, term) =>
-  [term, term.replace(/([^su])s$/, "$1")].some(
-    (form) => scoreIcon(icon, [form]) >= WHOLE_WORD,
-  );
+const wholeWord = (wholeWords, icon, term) => {
+  const set = wholeWords.get(icon);
+  if (set.has(term)) return true;
+  const sing = term.replace(/([^su])s$/, "$1");
+  return sing !== term && set.has(sing);
+};
 
 const compare = (a, b) =>
   a.rank - b.rank ||
@@ -144,16 +175,21 @@ const compare = (a, b) =>
   a.icon.name.localeCompare(b.icon.name);
 
 function family(icons, stems) {
-  const { byName } = lexicon(icons);
+  const { byName, byPrefix } = lexicon(icons);
   const found = new Map();
-  stems.forEach((entry, k) => {
-    const stem = entry.replace("*", "");
+  for (let k = 0; k < stems.length; k++) {
+    const stem = stems[k].replace("*", "");
     const own = byName.get(stem);
     if (own && !found.has(own)) found.set(own, { icon: own, rank: k * 10 });
-    for (const icon of icons)
-      if (icon.name.startsWith(`${stem}-`) && !found.has(icon))
-        found.set(icon, { icon, rank: k * 10 + 1 });
-  });
+    const children = byPrefix.get(stem);
+    if (children) {
+      const rank = k * 10 + 1;
+      for (let i = 0; i < children.length; i++) {
+        const icon = children[i];
+        if (!found.has(icon)) found.set(icon, { icon, rank });
+      }
+    }
+  }
   return found;
 }
 
@@ -231,21 +267,10 @@ function parse(icons, terms) {
   return { used, things };
 }
 
-function isMarked(icon) {
-  const { marks } = phrases();
-  return icon.name
-    .split("-")
-    .slice(1)
-    .some((part) => marks.has(part));
-}
-
 function plain(icons, thing, not = new Set()) {
-  const { byName } = lexicon(icons);
+  const { byName, tailParts, markedSet } = lexicon(icons);
   const allowed = (icon) =>
-    !icon.name
-      .split("-")
-      .slice(1)
-      .some((part) => not.has(part));
+    !not.size || !tailParts.get(icon).some((part) => not.has(part));
   if (thing.stems) {
     const own = thing.stems.flatMap((stem) => {
       const icon = byName.get(stem);
@@ -257,20 +282,22 @@ function plain(icons, thing, not = new Set()) {
     return own.filter(allowed);
   }
   return [...thing.pool.values()]
-    .filter(({ icon }) => allowed(icon) && !isMarked(icon))
+    .filter(({ icon }) => allowed(icon) && !markedSet.has(icon))
     .sort(compare)
     .slice(0, 4)
     .map((entry) => entry.icon);
 }
 
-function marked(things, action) {
+function marked(icons, things, action) {
+  const { tailParts } = lexicon(icons);
   const found = [];
   things.forEach((thing, k) => {
     for (const { icon, rank } of thing.pool.values()) {
-      const parts = icon.name.split("-").slice(1);
+      const parts = tailParts.get(icon);
       const at = action.parts.findIndex((part) => parts.includes(part));
       if (at < 0 || parts.some((part) => action.not.has(part))) continue;
-      const shared = things.filter((other) => other.pool.has(icon)).length;
+      let shared = 0;
+      for (const other of things) if (other.pool.has(icon)) shared++;
       found.push({
         icon,
         rank:
@@ -296,7 +323,7 @@ function suggest(icons, intent) {
   const { used, things } = intent;
   if (!used.length && !things.length) return [];
   if (things.length > 3) return [];
-  const { byName } = lexicon(icons);
+  const { byName, markedSet } = lexicon(icons);
   const alone = (action) =>
     action.alone.flatMap((name) => byName.get(name) ?? []);
   let found = [];
@@ -308,6 +335,7 @@ function suggest(icons, intent) {
     found = [
       ...used.flatMap((action, k) =>
         marked(
+          icons,
           own.filter((_, n) => n !== k),
           action,
         ),
@@ -318,7 +346,7 @@ function suggest(icons, intent) {
     const shared = [...things[0].pool.values()]
       .filter(
         ({ icon }) =>
-          things.every((thing) => thing.pool.has(icon)) && !isMarked(icon),
+          !markedSet.has(icon) && things.every((thing) => thing.pool.has(icon)),
       )
       .sort(compare)
       .map((entry) => entry.icon);
@@ -335,7 +363,7 @@ function suggest(icons, intent) {
               ),
             ];
   } else {
-    const exact = used.flatMap((action) => marked(things, action));
+    const exact = used.flatMap((action) => marked(icons, things, action));
     if (exact.length) found = exact;
     else {
       const not = new Set(used.flatMap((action) => [...action.not]));
@@ -359,14 +387,19 @@ export function matchIntent(icons, query) {
   if (!intent) return { ...found, suggestions: [] };
   const terms = searchTerms(query);
   const meant = suggest(icons, intent);
-  const hits = intent.phrase
-    ? found.icons.filter(
-        (icon) =>
-          meant.includes(icon) || terms.every((term) => wholeWord(icon, term)),
-      )
-    : found.icons;
+  let hits = found.icons;
+  if (intent.phrase) {
+    const meantSet = new Set(meant);
+    const { wholeWords } = lexicon(icons);
+    hits = found.icons.filter(
+      (icon) =>
+        meantSet.has(icon) ||
+        terms.every((term) => wholeWord(wholeWords, icon, term)),
+    );
+  }
   if (hits.length > ROOM) return { ...found, suggestions: [] };
-  const suggestions = meant.filter((icon) => !hits.includes(icon));
+  const hitSet = new Set(hits);
+  const suggestions = meant.filter((icon) => !hitSet.has(icon));
   if (hits.length) return { ...found, icons: hits, suggestions };
   if (!suggestions.length) return { ...found, suggestions };
   return { icons: [], corrected: [], query: found.query, suggestions };
