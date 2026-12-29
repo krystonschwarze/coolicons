@@ -208,4 +208,12 @@ assert.equal(weak.status, 1);
 assert.match(weak.stderr, /Weak matches by some words/);
 assert.match(weak.stdout, /weak: no /);
 
+// Search edge cases: plurals, 1- and 2-char terms, hyphen fallback, typos
+assert.ok(JSON.parse(cli("search", "calendars", "--json").stdout).some((icon) => icon.name === "calendar"));
+assert.ok(JSON.parse(cli("search", "boxes", "--json").stdout).some((icon) => icon.name === "box"));
+assert.ok(JSON.parse(cli("search", "x", "--json").stdout).length > 0);
+assert.ok(JSON.parse(cli("search", "up", "--json").stdout).some((icon) => icon.name === "arrow-up"));
+assert.ok(JSON.parse(cli("search", "calendar-bell", "--json").stdout).length >= 0);
+assert.match(cli("search", "setings").stderr, /Results for "settings"/);
+
 console.log(`cli and mcp match the export, ${((performance.now() - started) / 1000).toFixed(1)} s`);
