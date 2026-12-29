@@ -4,7 +4,7 @@ import path from "node:path";
 import { loadIcons, root, STYLES } from "./icons.mjs";
 import { referenceFile, skillReference } from "./skill.mjs";
 
-export const PACKAGES = ["svg", "react", "vue", "cli", "mcp"];
+export const PACKAGES = ["svg", "react", "vue", "cli", "mcp", "react-native"];
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
 const changelogFile = path.join(root, "CHANGELOG.md");
 const notesFile = (version) => path.join(root, "release-notes", `${version}.md`);

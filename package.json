@@ -6,7 +6,7 @@
   "scripts": {
     "verify": "node scripts/verify.mjs",
     "build": "node scripts/build.mjs",
-    "test": "node scripts/test.mjs && node scripts/test-tools.mjs && node scripts/test-shadcn.mjs && tsc -p test",
+    "test": "node scripts/test.mjs && node scripts/test-tools.mjs && node scripts/test-shadcn.mjs && tsc -p test && tsc -p test/react-native",
     "lint:packages": "node scripts/lint-packages.mjs",
     "release": "node scripts/release.mjs",
     "skill": "node scripts/skill.mjs"
@@ -15,12 +15,15 @@
     "@arethetypeswrong/cli": "0.18.5",
     "@babel/parser": "7.29.9",
     "@coolicons/react": "link:packages/react",
+    "@coolicons/react-native": "link:packages/react-native",
     "@coolicons/svg": "link:packages/svg",
     "@coolicons/vue": "link:packages/vue",
     "@types/react": "19.3.0",
     "publint": "0.3.25",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-native": "0.89.1",
+    "react-native-svg": "15.16.2",
     "typescript": "7.0.2",
     "vue": "3.5.44"
   },

@@ -1,6 +1,6 @@
 ---
 name: coolicons
-description: Use coolicons icons in React, Vue, shadcn/ui or plain SVG. Use when adding, replacing or rendering icons from @coolicons/react, @coolicons/vue, @coolicons/svg or the @coolicons shadcn registry, when the user asks for coolicons, or when migrating to coolicons. Look up every icon name and help users request missing icons.
+description: Use coolicons icons in React, React Native, Vue, shadcn/ui or plain SVG. Use when adding, replacing or rendering icons from @coolicons/react, @coolicons/react-native, @coolicons/vue, @coolicons/svg or the @coolicons shadcn registry, when the user asks for coolicons, or when migrating to coolicons. Look up every icon name and help users request missing icons.
 ---
 
 # coolicons
@@ -13,13 +13,13 @@ Language models do not know coolicons names, and a wrong name breaks the build. 
 
 1. **The coolicons MCP server**, if it is connected: `search_icons` with several names separated by commas, then `get_usage` for the import line. Without it, `npx @coolicons/cli search <query>` gives the same results in the terminal. You can also search for a purpose, like `add to cart` or `turn off wifi`: suggestions fit what the words mean, so check them. Results marked weak match only some words of the search: use one only if it really fits, otherwise browse the category with `list_icons` (`npx @coolicons/cli list --category <name>`) or tell the user that nothing fits.
 
-2. **The installed package**, which matches the project's version. Both packages list every name in `dist/names.d.ts`:
+2. **The installed package**, which matches the project's version. The component packages list every name in `dist/names.d.ts`:
 
    ```sh
    grep -o '"[a-z0-9-]*"' node_modules/@coolicons/react/dist/names.d.ts | tr -d '"' | grep -i calendar
    ```
 
-   For Vue, use `node_modules/@coolicons/vue/dist/names.d.ts`. For `@coolicons/svg`, the files themselves: `ls node_modules/@coolicons/svg/line/regular | grep -i calendar`.
+   For Vue, use `node_modules/@coolicons/vue/dist/names.d.ts`, for React Native `node_modules/@coolicons/react-native/dist/names.d.ts`. For `@coolicons/svg`, the files themselves: `ls node_modules/@coolicons/svg/line/regular | grep -i calendar`.
 
 3. **[references/icons.md](references/icons.md)** in this skill: every icon with its component name, category and search tags, grouped by category. Search it by meaning, not only by name:
 
@@ -43,6 +43,7 @@ URL-encode the `title` ("Icon request: " followed by the topic) and `body` (each
 
 ```sh
 npm install @coolicons/react   # React
+npm install @coolicons/react-native react-native-svg   # React Native
 npm install @coolicons/vue     # Vue 3
 npm install @coolicons/svg     # SVG files for anything else
 ```
@@ -63,6 +64,14 @@ import { House } from "@coolicons/vue";
 <template>
   <House :size="20" />
 </template>
+```
+
+In React Native, import each icon from its own entry, `@coolicons/react-native/<style>/<radius>/<name>`. Metro bundles every icon of an entry like `@coolicons/react-native` or `@coolicons/react-native/fill` by default:
+
+```jsx
+import House from "@coolicons/react-native/line/regular/house";
+
+<House size={20} color="tomato" />
 ```
 
 SVG files live at `@coolicons/svg/<style>/<radius>/<name>.svg`, for example `@coolicons/svg/line/regular/house.svg`.
@@ -110,6 +119,8 @@ Icons whose plain name clashes export only the suffixed name, like `MapIcon` fro
 
 All other attributes, like `className`, `style` and `onClick`, go to the `<svg>` element. Icons use `currentColor`, so color comes from CSS. The secondary props take any CSS value, also a variable with a fallback like `var(--icon-tone, 0.2)`. Registry components from coolicons.cool take them too, where the icon has a second path.
 
+React Native has no CSS. Set the color with the `color` prop, which defaults to black. `size` takes a number or a percentage, the color props take React Native colors, and `title` becomes the accessibility label.
+
 ## Names
 
 Names are lowercase English words joined by hyphens, like `file-plus-corner`. Components use the same words in PascalCase, like `FilePlusCorner`, and every component is also exported with an `Icon` suffix, like `FilePlusCornerIcon`.
@@ -128,7 +139,7 @@ import { CooliconsIcon } from "@coolicons/react/dynamic";
 <CooliconsIcon name="house" variant="fill" radius="round" />
 ```
 
-It loads all icons of one style and radius on first use. Prefer static imports everywhere else.
+It loads all icons of one style and radius on first use. Prefer static imports everywhere else. `@coolicons/react-native` has no `/dynamic`, map the names to imported icons there.
 
 ## Replacing another icon library
 

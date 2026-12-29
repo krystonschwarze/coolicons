@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import path from "node:path";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -22,17 +23,34 @@ function canonical(markup) {
 
 const expected = (variant, name, extra = { "aria-hidden": "true" }) => {
   const [svg, ...paths] = canonical(readFileSync(path.join(iconsDir, "svg", variant, `${name}.svg`), "utf8"));
-  return [{ ...svg, attributes: Object.fromEntries(Object.entries({ ...svg.attributes, ...extra }).sort()) }, ...paths];
+  return [{ ...svg, attributes: Object.fromEntries(Object.entries({ ...svg.attributes, ...extra }).filter(([, value]) => value !== undefined).sort()) }, ...paths];
 };
 
 const split = (markup) => markup.replace(/<!--.*?-->/g, "").split(/(?=<svg )/).filter(Boolean);
 const entryOf = (variant) => (variant === "line/regular" ? "" : `/${variant}`);
 const styleEntry = (variant) => variant.endsWith("/regular") && `/${variant.split("/")[0]}`;
 
+// react-native-svg only runs in an app, so Svg and Path become plain tags and the props they get are compared.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier === "react-native-svg" ? { url: 'data:text/javascript,export const Svg = "svg", Path = "path";', shortCircuit: true } : next(specifier, context),
+});
+const nativeMarkup = ({ type, props: { children = [], ...props } }) => {
+  const attributes = Object.entries(props).filter(([, value]) => value != null).map(([key, value]) => ` ${key.replace(/^(stroke|fill)([A-Z])/, (_, paint, rest) => `${paint}-${rest.toLowerCase()}`)}="${value}"`);
+  return `<${type}${attributes.join("")}>${[children].flat().filter(Boolean).map(nativeMarkup).join("")}</${type}>`;
+};
+const nativeFrame = { color: "black", xmlns: undefined };
+const nativeHidden = { ...nativeFrame, "aria-hidden": "true" };
+
 const frameworks = {
   react: {
     renderAll: (components) => renderToStaticMarkup(createElement(Fragment, null, ...components.map((Component, key) => createElement(Component, { key })))),
     render: (Component, props) => renderToStaticMarkup(createElement(Component, props)),
+  },
+  "react-native": {
+    renderAll: (components) => components.map((Component) => nativeMarkup(Component.render({}, null))).join(""),
+    render: (Component, props) => nativeMarkup(Component.render(props, null)),
+    extra: nativeHidden,
   },
   vue: {
     renderAll: (components) => renderToString(createSSRApp({ render: () => components.map((Component) => h(Component)) })),
@@ -41,7 +59,7 @@ const frameworks = {
 };
 
 let renders = 0;
-for (const [framework, { renderAll, render }] of Object.entries(frameworks)) {
+for (const [framework, { renderAll, render, extra }] of Object.entries(frameworks)) {
   for (const variant of VARIANTS) {
     const module = await import(`@coolicons/${framework}${entryOf(variant)}`);
     assert.deepEqual(Object.keys(module).sort(), icons.flatMap((icon) => [icon.component, `${icon.component}Icon`]).sort(), `${framework} ${variant} exports`);
@@ -52,7 +70,11 @@ for (const [framework, { renderAll, render }] of Object.entries(frameworks)) {
     }
     const markups = split(await renderAll(icons.map((icon) => module[icon.component])));
     assert.equal(markups.length, icons.length, `${framework} ${variant} rendered count`);
-    icons.forEach((icon, index) => assert.deepEqual(canonical(markups[index]), expected(variant, icon.name), `${framework} ${variant}/${icon.name}`));
+    icons.forEach((icon, index) => assert.deepEqual(canonical(markups[index]), expected(variant, icon.name, extra), `${framework} ${variant}/${icon.name}`));
+    if (framework === "react-native") {
+      const entries = await Promise.all(icons.map((icon) => import(`@coolicons/react-native/${variant}/${icon.name}`)));
+      icons.forEach((icon, index) => assert.equal(entries[index].default, module[icon.component], `react-native ${variant}/${icon.name} has its own entry`));
+    }
     renders += markups.length;
   }
 
@@ -66,13 +88,22 @@ for (const [framework, { renderAll, render }] of Object.entries(frameworks)) {
   assert.ok(thin.slice(1).every((node) => node.attributes["stroke-width"] === "1.5"), `${framework} strokeWidth on every stroke`);
   const filled = canonical(await render(bulk.Folder, { strokeWidth: 1.5 }));
   assert.ok(filled.every((node) => !("stroke-width" in node.attributes)), `${framework} strokeWidth leaves fills alone`);
-  const titled = canonical(await render(line.House, { title: "Home" }));
-  assert.equal(titled[0].attributes.role, "img");
-  assert.equal(titled[0].attributes["aria-hidden"], undefined);
-  assert.deepEqual(titled[1], { tag: "title", attributes: {}, text: "Home" });
-  const classed = canonical(await render(line.House, framework === "react" ? { className: "icon", "aria-hidden": "false" } : { class: "icon", "aria-hidden": "false" }));
-  assert.equal(classed[0].attributes.class, "icon");
-  assert.equal(classed[0].attributes["aria-hidden"], "false");
+  if (framework === "react-native") {
+    const labelled = expected("line/regular", "house", { ...nativeFrame, accessible: "true", accessibilityRole: "image", accessibilityLabel: "Home" });
+    assert.deepEqual(canonical(await render(line.House, { title: "Home" })), labelled, "react-native title is the accessibility label");
+    assert.deepEqual(canonical(await render(line.House, { accessibilityLabel: "Home" })), labelled, "react-native accessibilityLabel works like title");
+    assert.deepEqual(canonical(await render(line.House, { title: "" })), expected("line/regular", "house", extra), "react-native empty title stays hidden");
+    const passed = canonical(await render(line.House, { color: "tomato", testID: "icon", "aria-hidden": false }));
+    assert.deepEqual(passed, expected("line/regular", "house", { ...extra, color: "tomato", testID: "icon", "aria-hidden": "false" }), "react-native passes color and other props to Svg");
+  } else {
+    const titled = canonical(await render(line.House, { title: "Home" }));
+    assert.equal(titled[0].attributes.role, "img");
+    assert.equal(titled[0].attributes["aria-hidden"], undefined);
+    assert.deepEqual(titled[1], { tag: "title", attributes: {}, text: "Home" });
+    const classed = canonical(await render(line.House, framework === "react" ? { className: "icon", "aria-hidden": "false" } : { class: "icon", "aria-hidden": "false" }));
+    assert.equal(classed[0].attributes.class, "icon");
+    assert.equal(classed[0].attributes["aria-hidden"], "false");
+  }
 
   const isSecondary = (node) => "stroke-opacity" in node.attributes || "fill-opacity" in node.attributes;
   const tinted = canonical(await render(duocolor.CalendarEvent, { secondaryColor: "tomato", secondaryOpacity: 0.6 }));
@@ -84,11 +115,9 @@ for (const [framework, { renderAll, render }] of Object.entries(frameworks)) {
   const token = canonical(await render(bulk.Folder, { secondaryColor: "var(--brand)", secondaryOpacity: "var(--tone)" }));
   const tones = token.slice(1).filter(isSecondary);
   assert.ok(tones.length && tones.every((node) => node.attributes.fill === "var(--brand)" && node.attributes["fill-opacity"] === "var(--tone)"), `${framework} secondary props take CSS variables`);
-  assert.deepEqual(canonical(await render(line.House, { secondaryColor: "tomato", secondaryOpacity: 0.6 })), expected("line/regular", "house"), `${framework} line has no secondary layer`);
+  assert.deepEqual(canonical(await render(line.House, { secondaryColor: "tomato", secondaryOpacity: 0.6 })), expected("line/regular", "house", extra), `${framework} line has no secondary layer`);
 
-  const dynamic = await import(`@coolicons/${framework}/dynamic`);
   const meta = await import(`@coolicons/${framework}/meta`);
-  assert.equal(dynamic.icons, meta.icons, `${framework} dynamic re-exports the meta`);
   assert.doesNotMatch(readFileSync(new URL(import.meta.resolve(`@coolicons/${framework}/meta`)), "utf8"), /^\s*(import|export \S.* from)\b/m, `${framework} meta imports nothing`);
   assert.deepEqual(
     meta.icons.map(({ name, category, aliasOf }) => [name, category, aliasOf]),
@@ -100,6 +129,9 @@ for (const [framework, { renderAll, render }] of Object.entries(frameworks)) {
   for (const name of ["arrow-up", "check", "chart-line", "link", "activity"]) assert.ok(fillIsLine.has(name), `${framework} ${name} fills as its line`);
   for (const name of ["house", "heart", "folder", "calendar", "chart-sparkle", "log-in"]) assert.ok(!fillIsLine.has(name), `${framework} ${name} has an own fill`);
   for (const entry of meta.icons) if (entry.aliasOf) assert.equal(entry.fillIsLine, meta.icons.find((other) => other.name === entry.aliasOf).fillIsLine, `${framework} alias ${entry.name} fills like ${entry.aliasOf}`);
+  if (framework === "react-native") continue;
+  const dynamic = await import(`@coolicons/${framework}/dynamic`);
+  assert.equal(dynamic.icons, meta.icons, `${framework} dynamic re-exports the meta`);
   for (const variant of VARIANTS) {
     const chunk = (await import(`../packages/${framework}/dist/data/${variant.replace("/", "-")}.js`)).default;
     assert.deepEqual(Object.keys(chunk), icons.map((icon) => icon.name), `${framework} data ${variant}`);
