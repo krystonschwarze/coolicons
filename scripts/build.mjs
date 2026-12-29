@@ -86,20 +86,24 @@ function buildComponents(framework) {
   const staged = path.join(dir, "dist.tmp");
   rmSync(staged, { recursive: true, force: true });
   cpSync(path.join(dir, "src"), staged, { recursive: true });
-  mkdirSync(path.join(staged, "icons"));
-  mkdirSync(path.join(staged, "data"));
+  const native = framework === "react-native";
+  if (native) for (const variant of VARIANTS) mkdirSync(path.join(staged, variant), { recursive: true });
+  else for (const folder of ["icons", "data"]) mkdirSync(path.join(staged, folder));
 
   const modules = new Map();
   const ordered = [...icons.filter((icon) => !icon.aliasOf), ...icons.filter((icon) => icon.aliasOf)];
   for (const icon of ordered) {
     for (const variant of VARIANTS) {
       const { hash, nodes } = icon.files[variant];
-      if (modules.has(hash)) continue;
-      const file = `${icon.name}-${hash}.js`;
+      const file = native ? `${variant}/${icon.name}.js` : `icons/${icon.name}-${hash}.js`;
+      if (modules.has(hash)) {
+        if (native) writeFileSync(path.join(staged, file), `export { default } from "../../${modules.get(hash)}";\n`);
+        continue;
+      }
       modules.set(hash, file);
       writeFileSync(
-        path.join(staged, "icons", file),
-        `import { createIcon } from "../runtime.js";\n\nexport default /*#__PURE__*/ createIcon("${icon.component}", ${JSON.stringify(nodes)});\n`,
+        path.join(staged, file),
+        `import { createIcon } from "${native ? "../../" : "../"}runtime.js";\n\nexport default /*#__PURE__*/ createIcon("${icon.component}", ${JSON.stringify(nodes)});\n`,
       );
     }
   }
@@ -108,7 +112,7 @@ function buildComponents(framework) {
     const folder = path.join(staged, variant);
     mkdirSync(folder, { recursive: true });
     const js = icons.map(
-      (icon) => `export { default as ${icon.component}, default as ${icon.component}Icon } from "../../icons/${modules.get(icon.files[variant].hash)}";`,
+      (icon) => `export { default as ${icon.component}, default as ${icon.component}Icon } from "../../${modules.get(icon.files[variant].hash)}";`,
     );
     const dts = icons.map(
       (icon) =>
@@ -117,12 +121,15 @@ function buildComponents(framework) {
     writeFileSync(path.join(folder, "index.js"), `${js.join("\n")}\n`);
     writeFileSync(path.join(folder, "index.d.ts"), `import type { IconComponent } from "../../types.js";\n\nexport type { IconComponent, IconProps, IconRadius, IconVariant } from "../../types.js";\n\n${dts.join("\n")}\n`);
 
+    if (native) continue;
     const chunk = icons.map((icon) => `${JSON.stringify(icon.name)}:${JSON.stringify(icon.files[variant].nodes)}`);
     writeFileSync(path.join(staged, "data", `${variant.replace("/", "-")}.js`), `export default {\n${chunk.join(",\n")}\n};\n`);
   }
 
-  const loaders = VARIANTS.map((variant) => `  "${variant}": () => import("./${variant.replace("/", "-")}.js"),`);
-  writeFileSync(path.join(staged, "data", "index.js"), `export const loaders = {\n${loaders.join("\n")}\n};\n`);
+  if (!native) {
+    const loaders = VARIANTS.map((variant) => `  "${variant}": () => import("./${variant.replace("/", "-")}.js"),`);
+    writeFileSync(path.join(staged, "data", "index.js"), `export const loaders = {\n${loaders.join("\n")}\n};\n`);
+  }
 
   writeFileSync(path.join(staged, "meta.js"), `export const icons = [\n${iconMeta().map((entry) => JSON.stringify(entry)).join(",\n")}\n];\n`);
   const union = (values) => [...new Set(values)].map((value) => `  | ${JSON.stringify(value)}`).join("\n");
@@ -133,7 +140,7 @@ function buildComponents(framework) {
   writeFileSync(path.join(staged, "meta.d.ts"), META_TYPES);
 
   const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
-  const expected = { ".": "line/regular", "./dynamic": "dynamic", "./meta": "meta" };
+  const expected = { ".": "line/regular", ...(!native && { "./dynamic": "dynamic" }), "./meta": "meta" };
   for (const style of STYLES) {
     expected[`./${style}`] = `${style}/regular`;
     for (const radius of RADII) expected[`./${style}/${radius}`] = `${style}/${radius}`;
@@ -142,6 +149,13 @@ function buildComponents(framework) {
     const file = target.includes("/") ? `${target}/index` : target;
     const mapped = pkg.exports[entry];
     if (mapped?.types !== `./dist/${file}.d.ts` || mapped?.default !== `./dist/${file}.js`) throw new Error(`${pkg.name}: exports["${entry}"] should point at dist/${file}`);
+  }
+  if (native) {
+    for (const variant of VARIANTS) {
+      const entry = `./${variant}/*`;
+      expected[entry] = variant;
+      if (pkg.exports[entry]?.types !== "./dist/icon.d.ts" || pkg.exports[entry]?.default !== `./dist/${variant}/*.js`) throw new Error(`${pkg.name}: exports["${entry}"] should point at dist/${variant}`);
+    }
   }
   const extra = Object.keys(pkg.exports).filter((entry) => !(entry in expected) && entry !== "./package.json");
   if (extra.length) throw new Error(`${pkg.name}: unexpected exports ${extra.join(", ")}`);
@@ -195,7 +209,7 @@ function buildTool(name, bin) {
 if (!existsSync(license)) throw new Error("LICENSE is missing");
 const results = [];
 if (!only.length || only.includes("svg")) results.push(buildSvg());
-for (const framework of ["react", "vue"]) if (!only.length || only.includes(framework)) results.push(buildComponents(framework));
+for (const framework of ["react", "vue", "react-native"]) if (!only.length || only.includes(framework)) results.push(buildComponents(framework));
 for (const [name, bin] of [["cli", "coolicons"], ["mcp", "coolicons-mcp"]]) if (!only.length || only.includes(name)) results.push(buildTool(name, bin));
 console.log(`${icons.length} icons, set ${manifest.hash}, in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 for (const line of results) console.log(`  ${line}`);
