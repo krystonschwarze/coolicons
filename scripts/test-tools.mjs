@@ -21,6 +21,11 @@ for (const variant of VARIANTS) {
   }
 }
 
+for (const style of ["line", "duocolor", "duotone", "fill", "bulk"]) {
+  const expected = exported(`${style}/regular`, "bell").replaceAll('stroke-width="2"', 'stroke-width="1.5"');
+  assert.equal(cli("show", "bell", "--style", style, "--stroke", "1.5").stdout, expected, `stroke ${style}`);
+}
+
 const listed = cli("list").stdout.trim().split("\n");
 assert.deepEqual(listed, icons.map((icon) => icon.name));
 
