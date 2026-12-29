@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
 import { sameArea } from "./coverage.mjs";
 import { checkIndex, dataFile, glyphOf, iconsDir, loadIcons, RADII, root, STYLES, VARIANTS } from "./icons.mjs";
 
@@ -151,6 +152,34 @@ function buildComponents(framework) {
   return `${pkg.name} ${megabytes(sizeOf(path.join(dir, "dist")))}, ${modules.size} modules`;
 }
 
+let toolStyleChunks;
+function getToolStyleChunks() {
+  if (toolStyleChunks) return toolStyleChunks;
+  toolStyleChunks = STYLES.map((style) => {
+    const pool = [];
+    const poolIdx = new Map();
+    const map = {};
+    for (const icon of icons) {
+      const ids = RADII.map((radius) => {
+        const { hash, nodes } = icon.files[`${style}/${radius}`];
+        let id = poolIdx.get(hash);
+        if (id === undefined) {
+          id = pool.length;
+          poolIdx.set(hash, id);
+          pool.push(nodes);
+        }
+        return id;
+      });
+      map[icon.name] = ids[0] === ids[1] && ids[1] === ids[2] ? ids[0] : ids;
+    }
+    const compressed = brotliCompressSync(Buffer.from(JSON.stringify({ pool, map })), {
+      params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 9 },
+    });
+    return { file: `${style}.json.br`, content: compressed };
+  });
+  return toolStyleChunks;
+}
+
 function buildTool(name, bin) {
   const dir = path.join(root, "packages", name);
   const staged = path.join(dir, "dist.tmp");
@@ -179,11 +208,8 @@ function buildTool(name, bin) {
       clashes: index.clashes,
     }),
   );
-  for (const variant of VARIANTS) {
-    const chunk = Object.fromEntries(
-      manifest.icons.map((icon) => [icon.name, glyphOf(readFileSync(path.join(iconsDir, "svg", variant, `${icon.name}.svg`), "utf8"))]),
-    );
-    writeFileSync(path.join(data, `${variant.replace("/", "-")}.json`), JSON.stringify(chunk));
+  for (const { file, content } of getToolStyleChunks()) {
+    writeFileSync(path.join(data, file), content);
   }
   const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
   if (pkg.bin?.[bin] !== `dist/${name === "cli" ? "cli" : "server"}.js`) throw new Error(`${pkg.name}: bin ${bin} should point at dist`);

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { brotliDecompressSync } from "node:zlib";
 import { matchIntent } from "./intent.js";
 import { matchIconsCorrected, scoreIcon, searchTerms } from "./search.js";
 
@@ -7,7 +8,19 @@ export const RADII = ["sharp", "regular", "round"];
 export const STROKED = new Set(["line", "duocolor", "duotone"]);
 export const SITE = "https://coolicons.cool";
 
+// Keep in sync with PAINTS in scripts/icons.mjs.
+const STROKE = 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const PAINTS = [
+  STROKE,
+  `${STROKE} stroke-opacity="0.4"`,
+  'fill="currentColor"',
+  'fill="currentColor" fill-opacity="0.2"',
+  'fill="currentColor" fill-opacity="0.4"',
+];
+const RADIUS_INDEX = { sharp: 0, regular: 1, round: 2 };
+
 const read = (file) => JSON.parse(readFileSync(new URL(`./data/${file}`, import.meta.url), "utf8"));
+const readStyle = (style) => JSON.parse(brotliDecompressSync(readFileSync(new URL(`./data/${style}.json.br`, import.meta.url))).toString("utf8"));
 
 let set;
 const chunks = new Map();
@@ -127,11 +140,21 @@ export function component(icon) {
 export function svg(input, { style = "line", radius = "regular", size = 24, strokeWidth = 2 } = {}) {
   const icon = findIcon(input);
   checkVariant(style, radius);
-  const key = `${style}-${radius}`;
-  if (!chunks.has(key)) chunks.set(key, read(`${key}.json`));
-  let inner = chunks.get(key)[icon.name];
-  if (STROKED.has(style) && Number(strokeWidth) !== 2) inner = inner.replaceAll('stroke-width="2"', `stroke-width="${strokeWidth}"`);
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">${inner}</svg>\n`;
+  let chunk = chunks.get(style);
+  if (!chunk) {
+    chunk = readStyle(style);
+    chunks.set(style, chunk);
+  }
+  const entry = chunk.map[icon.name];
+  const nodes = chunk.pool[Array.isArray(entry) ? entry[RADIUS_INDEX[radius]] : entry];
+  const customStroke = STROKED.has(style) && Number(strokeWidth) !== 2;
+  const paths = nodes
+    .map(([paint, d]) => {
+      const attrs = customStroke ? PAINTS[paint].replace('stroke-width="2"', () => `stroke-width="${strokeWidth}"`) : PAINTS[paint];
+      return `<path d="${d}" ${attrs}/>`;
+    })
+    .join("\n");
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">\n${paths}\n</svg>\n`;
 }
 
 const entry = (style, radius) => (style === "line" && radius === "regular" ? "" : radius === "regular" ? `/${style}` : `/${style}/${radius}`);
