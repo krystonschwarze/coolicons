@@ -1,26 +1,29 @@
-import { defineComponent, shallowRef, watchEffect } from "vue";
+import { defineComponent, shallowRef } from "vue";
 import { loaders } from "./data/index.js";
 import { ICON_PROPS, renderIcon } from "./runtime.js";
 
 export { icons } from "./meta.js";
 
 const chunks = new Map();
+const EMPTY = [];
 
 function chunkFor(variant, radius) {
   const key = `${variant}/${radius}`;
   if (!loaders[key]) return undefined;
   let chunk = chunks.get(key);
   if (!chunk) {
-    chunk = { icons: undefined };
+    chunk = { icons: shallowRef(), ready: undefined };
+    chunks.set(key, chunk);
+  }
+  if (!chunk.icons.value && !chunk.ready) {
     chunk.ready = loaders[key]().then(
       (module) => {
-        chunk.icons = module.default;
+        chunk.icons.value = module.default;
       },
       () => {
-        chunks.delete(key);
+        chunk.ready = undefined;
       },
     );
-    chunks.set(key, chunk);
   }
   return chunk;
 }
@@ -38,21 +41,11 @@ export const CooliconsIcon = defineComponent({
     ...ICON_PROPS,
   },
   setup(props, { slots }) {
-    const loaded = shallowRef();
-    watchEffect((onCleanup) => {
+    let icons;
+    return () => {
       const chunk = chunkFor(props.variant, props.radius);
-      if (!chunk || chunk.icons) {
-        loaded.value = chunk?.icons;
-        return;
-      }
-      let live = true;
-      onCleanup(() => {
-        live = false;
-      });
-      chunk.ready.then(() => {
-        if (live) loaded.value = chunk.icons;
-      });
-    });
-    return () => renderIcon(loaded.value?.[props.name] ?? [], props, slots.default?.());
+      icons = chunk && (chunk.icons.value ?? icons);
+      return renderIcon(icons?.[props.name] ?? EMPTY, props, slots.default?.());
+    };
   },
 });
