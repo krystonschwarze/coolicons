@@ -6,7 +6,7 @@
 
 <p align="center">
   2,300+ free icons in five styles, with sharp, regular or round corners,<br>
-  for React, Vue, shadcn/ui, SVG and Figma.
+  for React, React Native, Vue, shadcn/ui, SVG and Figma.
 </p>
 
 <p align="center">
@@ -53,6 +53,7 @@ The [coolicons plugin](https://www.figma.com/community/plugin/169835292490940964
 | Package | |
 | --- | --- |
 | [`@coolicons/react`](packages/react) | React components |
+| [`@coolicons/react-native`](packages/react-native) | React Native components |
 | [`@coolicons/vue`](packages/vue) | Vue 3 components |
 | [`@coolicons/svg`](packages/svg) | SVG files and a manifest for everything else |
 | [`@coolicons/cli`](packages/cli) | Search and copy icons from the terminal |
@@ -71,6 +72,22 @@ export function Home() {
   return <House size={20} />;
 }
 ```
+
+## React Native
+
+```sh
+npm install @coolicons/react-native react-native-svg
+```
+
+```jsx
+import House from "@coolicons/react-native/line/regular/house";
+
+export function Home() {
+  return <House size={20} color="tomato" />;
+}
+```
+
+Every icon has its own entry, because Metro bundles all icons of an entry like `@coolicons/react-native/fill` by default. The [package readme](packages/react-native) describes both ways and the differences to React.
 
 ## Vue
 
