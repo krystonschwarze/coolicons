@@ -4,7 +4,7 @@ export function searchTerms(query) {
 
 const NOT_PLURAL = new Set(["news"]);
 
-function singulars(term) {
+export function singulars(term) {
   if (
     term.length < 4 ||
     !term.endsWith("s") ||
