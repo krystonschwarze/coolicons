@@ -8,6 +8,27 @@ const types = new Map([
   ["LucideIcon", "IconComponent"],
   ["LucideProps", "IconProps"],
 ]);
+const UNSUPPORTED_PROPS = new Set([
+  "absoluteStrokeWidth",
+  "nonScalingStroke",
+  "aria-label",
+  "aria-labelledby",
+  "role",
+]);
+const ALLOWED_REF_PARENTS = new Set([
+  "JSXExpressionContainer",
+  "TSTypeQuery",
+  "ArrayExpression",
+  "ReturnStatement",
+  "ExportDefaultDeclaration",
+]);
+const CONTEXT_IMPORTS = new Set(["LucideProvider", "useLucideContext"]);
+const EXPORT_LINE =
+  /^export\s*\{([^}]+)\}\s*from\s*(?:"[^"\n]*"|'[^'\n]*')\s*;?\s*$/;
+const EXPORT_SPEC = /^(?:(?:default|[A-Za-z_$][\w$]*)\s+as\s+)?([A-Za-z_$][\w$]*)$/;
+const VARIANT_SPEC =
+  /^@coolicons\/react(?:\/(line|duocolor|duotone|fill|bulk)(?:\/(sharp|regular|round))?)?$/;
+const LUCIDE_SOURCE = /^lucide-react(?:\/|$)/;
 
 export function replacement(name) {
   if (types.has(name)) return types.get(name);
@@ -20,7 +41,7 @@ export function replacement(name) {
     .join("")}Icon`;
 }
 
-function syntax(source, file) {
+export function syntax(source, file) {
   const plugins = ["decorators-legacy", "importAttributes"];
   if (/\.[cm]?tsx?$/.test(file)) plugins.push("typescript");
   if (!/\.[cm]?ts$/.test(file)) plugins.push("jsx");
@@ -32,25 +53,54 @@ function syntax(source, file) {
   });
 }
 
-export function variantsIn(source, file) {
-  if (!source.includes("@coolicons/react")) return [];
-  return syntax(source, file).program.body.flatMap((stmt) => {
+export function variantsFromAst(ast) {
+  const out = [];
+  for (const stmt of ast.program.body) {
     if (
       stmt.type !== "ImportDeclaration" ||
       stmt.importKind === "type" ||
       stmt.specifiers.every((s) => s.importKind === "type")
     )
-      return [];
-    const match =
-      /^@coolicons\/react(?:\/(line|duocolor|duotone|fill|bulk)(?:\/(sharp|regular|round))?)?$/.exec(
-        stmt.source.value,
-      );
-    return match ? [`${match[1] ?? "line"}/${match[2] ?? "regular"}`] : [];
-  });
+      continue;
+    const match = VARIANT_SPEC.exec(stmt.source.value);
+    if (match) out.push(`${match[1] ?? "line"}/${match[2] ?? "regular"}`);
+  }
+  return out;
+}
+
+export function variantsIn(source, file, ast) {
+  if (!source.includes("@coolicons/react")) return [];
+  return variantsFromAst(ast ?? syntax(source, file));
 }
 
 export function componentNames(file) {
-  const { program } = syntax(readFileSync(file, "utf8"), file);
+  const source = readFileSync(file, "utf8");
+  const names = new Set();
+  const lines = source.split(/\r?\n/);
+  let fastOk = true;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const match = EXPORT_LINE.exec(line);
+    if (!match) {
+      fastOk = false;
+      break;
+    }
+    const parts = match[1].split(",");
+    for (let j = 0; j < parts.length; j++) {
+      const part = parts[j].trim();
+      if (!part) continue;
+      const spec = EXPORT_SPEC.exec(part);
+      if (!spec) {
+        fastOk = false;
+        break;
+      }
+      names.add(spec[1]);
+    }
+    if (!fastOk) break;
+  }
+  if (fastOk) return names;
+  const { program } = syntax(source, file);
   return new Set(
     program.body.flatMap((stmt) =>
       stmt.type === "ExportNamedDeclaration"
@@ -63,18 +113,22 @@ export function componentNames(file) {
 function walk(node, visit, parent = null, key = "") {
   if (!node || typeof node.type !== "string") return;
   visit(node, parent, key);
-  for (const [field, child] of Object.entries(node)) {
+  for (const field in node) {
     if (
-      !child ||
-      typeof child !== "object" ||
       field === "loc" ||
       field === "extra" ||
-      field.endsWith("Comments")
+      field === "leadingComments" ||
+      field === "trailingComments" ||
+      field === "innerComments"
     )
       continue;
-    if (Array.isArray(child))
-      for (const item of child) walk(item, visit, node, field);
-    else walk(child, visit, node, field);
+    const child = node[field];
+    if (!child || typeof child !== "object") continue;
+    if (Array.isArray(child)) {
+      for (let i = 0; i < child.length; i++) walk(child[i], visit, node, field);
+    } else {
+      walk(child, visit, node, field);
+    }
   }
 }
 
@@ -84,49 +138,42 @@ function inspect(program) {
     external = [],
     isolated = new Set();
   walk(program, (node, parent, key) => {
-    if (node.type === "ObjectPattern")
+    const type = node.type;
+    if (type === "ObjectPattern") {
       for (const item of node.properties) isolated.add(item);
-    if (node.type === "ExportNamedDeclaration" && node.source)
+    } else if (type === "ExportNamedDeclaration" && node.source) {
       for (const item of node.specifiers) isolated.add(item);
-    if (node.type === "JSXOpeningElement") {
+    } else if (type === "JSXOpeningElement") {
       for (const attr of node.attributes) {
-        const prop = attr.name?.name;
         if (attr.type === "JSXSpreadAttribute")
           unsupported.set(node.name.name, "Review spread props");
-        else if (
-          [
-            "absoluteStrokeWidth",
-            "nonScalingStroke",
-            "aria-label",
-            "aria-labelledby",
-            "role",
-          ].includes(prop)
-        )
-          unsupported.set(node.name.name, `Review ${prop}`);
+        else if (UNSUPPORTED_PROPS.has(attr.name?.name))
+          unsupported.set(node.name.name, `Review ${attr.name.name}`);
       }
-    }
-    if (
-      node.type === "CallExpression" &&
+    } else if (
+      type === "CallExpression" &&
       (node.callee.name === "createElement" ||
         node.callee.property?.name === "createElement") &&
       node.arguments[1]
-    )
+    ) {
       unsupported.set(node.arguments[0].name, "Review createElement props");
-    if (node.type === "Identifier" || node.type === "JSXIdentifier") {
-      if (!uses.has(node.name)) uses.set(node.name, []);
-      uses
-        .get(node.name)
-        .push({ node, parent, key, isolated: isolated.has(parent) });
+    } else if (type === "Identifier" || type === "JSXIdentifier") {
+      let list = uses.get(node.name);
+      if (!list) {
+        list = [];
+        uses.set(node.name, list);
+      }
+      list.push({ node, parent, key, isolated: isolated.has(parent) });
     }
     const source =
       node.source?.value ??
-      (node.type === "CallExpression" && node.callee.name === "require"
+      (type === "CallExpression" && node.callee.name === "require"
         ? node.arguments[0]?.value
         : null);
     if (
       typeof source === "string" &&
-      /^lucide-react(?:\/|$)/.test(source) &&
-      !(node.type === "ImportDeclaration" && source === "lucide-react")
+      LUCIDE_SOURCE.test(source) &&
+      !(type === "ImportDeclaration" && source === "lucide-react")
     )
       external.push({
         line: node.loc.start.line,
@@ -171,19 +218,14 @@ function references(uses, local, next) {
       text = `${next} as ${local}`;
     else if (
       !(
-        (["JSXOpeningElement", "JSXClosingElement"].includes(parent.type) &&
+        ((parent.type === "JSXOpeningElement" ||
+          parent.type === "JSXClosingElement") &&
           key === "name") ||
         (parent.type === "ObjectProperty" && key === "value") ||
         (parent.type === "ExportSpecifier" && key === "local") ||
         (parent.type === "VariableDeclarator" && key === "init") ||
         (parent.type === "CallExpression" && key === "arguments") ||
-        [
-          "JSXExpressionContainer",
-          "TSTypeQuery",
-          "ArrayExpression",
-          "ReturnStatement",
-          "ExportDefaultDeclaration",
-        ].includes(parent.type)
+        ALLOWED_REF_PARENTS.has(parent.type)
       )
     )
       return;
@@ -195,19 +237,19 @@ function references(uses, local, next) {
 const specifier = (name, local, asType) =>
   (asType ? "type " : "") + name + (name === local ? "" : ` as ${local}`);
 
-export function convert(source, file, entry = "@coolicons/react") {
+export function convert(source, file, entry = "@coolicons/react", parsedAst) {
   const changes = [],
     skipped = [],
     edits = [];
   const result = { code: source, changes, skipped };
   if (!source.includes("lucide-react")) return result;
-  const ast = syntax(source, file);
+  const ast = parsedAst ?? syntax(source, file);
   const { uses, unsupported, external } = inspect(ast.program);
   const context = ast.program.body.some(
     (statement) =>
       statement.source?.value === "lucide-react" &&
       statement.specifiers?.some((spec) =>
-        ["LucideProvider", "useLucideContext"].includes(spec.imported?.name),
+        CONTEXT_IMPORTS.has(spec.imported?.name),
       ),
   );
   skipped.push(...external);
